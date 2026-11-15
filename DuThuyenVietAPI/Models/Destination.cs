@@ -2,6 +2,7 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace DuThuyenVietAPI.Models;
 
@@ -21,5 +22,15 @@ public partial class Destination
 
     public DateTime CreatedAt { get; set; }
 
+    public string MetaTitle { get; set; }
+
+    public string MetaDescription { get; set; }
+
     public virtual ICollection<Cruise> Cruises { get; set; } = new List<Cruise>();
+
+    [JsonIgnore]
+    public virtual ICollection<Product> Products { get; set; } = new List<Product>();
+
+    [JsonIgnore]
+    public virtual ICollection<Hotel> Hotels { get; set; } = new List<Hotel>();
 }

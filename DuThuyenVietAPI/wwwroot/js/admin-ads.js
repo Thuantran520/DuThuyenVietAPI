@@ -208,6 +208,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>
             `;
         }).join('');
+        if (window.DtvPaginate) {
+            window.DtvPaginate.paginateList({ container: adsContainer, pageSize: 5, stateKey: 'admin-ads' });
+        }
     }
 
     // Modal Handlers
@@ -280,7 +283,7 @@ document.addEventListener('DOMContentLoaded', () => {
             `;
             wrap.innerHTML = `
                 <div style="position: relative; width: 100%; max-width: 520px; background: ${bg}; border-radius: 20px; box-shadow: 0 25px 60px -15px rgba(0,0,0,0.35); overflow: hidden; color: ${bodyColor};">
-                    <button type="button" id="btnAdminClosePreview" style="position: absolute; top: 14px; right: 14px; width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.1); background: white; color: #475569; font-size: 20px; cursor: pointer; z-index: 10; display:flex; align-items:center; justify-content:center;">&times;</button>
+                    <button type="button" id="btnAdminClosePreview" style="position: absolute; top: 14px; right: 14px; width: 36px; height: 36px; padding: 0 !important; margin: 0 !important; line-height: 0; box-sizing: border-box; border-radius: 50%; border: 1px solid rgba(0,0,0,0.1); background: white; color: #475569; cursor: pointer; z-index: 10; display:inline-flex; align-items:center; justify-content:center;" title="Đóng"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block;margin:0 !important;flex-shrink:0;pointer-events:none;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
                     ${ad.imageUrl ? `<div style="max-height: 220px; overflow: hidden;"><img src="${ad.imageUrl}" style="width: 100%; height: 100%; object-fit: cover; display: block;"></div>` : ''}
                     <div style="padding: 26px;">
                         <span style="background: #0d9488; color: white; padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 700; text-transform: uppercase;">Xem Thử Ưu Đãi</span>
@@ -303,7 +306,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 z-index: 9999999; overflow: hidden; font-family: ${font}; color: ${bodyColor}; animation: adSlideUp 0.35s ease-out;
             `;
             wrap.innerHTML = `
-                <button type="button" id="btnAdminClosePreview" style="position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; border-radius: 50%; border: none; background: rgba(15,23,42,0.6); color: white; font-size: 18px; cursor: pointer; z-index: 10; display:flex; align-items:center; justify-content:center;">&times;</button>
+                <button type="button" id="btnAdminClosePreview" style="position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; padding: 0 !important; margin: 0 !important; line-height: 0; box-sizing: border-box; border-radius: 50%; border: none; background: rgba(15,23,42,0.68); color: white; cursor: pointer; z-index: 10; display:inline-flex; align-items:center; justify-content:center;" title="Đóng"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block;margin:0 !important;flex-shrink:0;pointer-events:none;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
                 ${ad.imageUrl ? `<img src="${ad.imageUrl}" style="width: 100%; max-height: 140px; object-fit: cover; display: block;">` : ''}
                 <div style="padding: 16px;">
                     <h4 style="margin: 0 0 6px; font-size: 16px; font-weight: 700; color: ${titleColor};">${ad.title}</h4>

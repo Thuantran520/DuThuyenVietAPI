@@ -14,7 +14,7 @@ document.addEventListener('DOMContentLoaded', async function () {
                 }
                 const r = p['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] || p['role'] || '';
                 const roles = Array.isArray(r) ? r : [r.toString()];
-                const isAdmin = roles.some(x => ['admin', 'manager', 'staff'].includes(x.toLowerCase()));
+                const isAdmin = roles.some(x => ['admin', 'manager', 'accountant', 'merchandiser', 'it', 'staff'].includes(x.toLowerCase()));
                 return { isLoggedIn: true, isAdmin: isAdmin };
             } catch(e) {
                 localStorage.removeItem('auth_token');
@@ -30,7 +30,7 @@ document.addEventListener('DOMContentLoaded', async function () {
 
     if (auth.isLoggedIn && isAuthPage) {
         // Đã đăng nhập nhưng cố vào trang đăng nhập/đăng ký
-        window.location.replace(auth.isAdmin ? '/admin/profile.html' : '/index.html');
+        window.location.replace(auth.isAdmin ? (auth.defaultHomeUrl || '/admin/profile.html') : '/index.html');
         return;
     }
     if (!auth.isLoggedIn && (isCustomerProfile || isAdminArea || isHistoryPage)) {
@@ -39,8 +39,8 @@ document.addEventListener('DOMContentLoaded', async function () {
         return;
     }
     if (auth.isLoggedIn && isAdminArea && !auth.isAdmin) {
-        // Đăng nhập quyền khách hàng nhưng cố vào trang quản trị
-        window.location.replace('/404.html');
+        // Đã đăng nhập quyền khách hàng (hoặc đang bật debug mode Customer)
+        window.location.replace(auth.realIsInternal ? '/profile.html' : '/404.html');
         return;
     }
     // ==========================================
@@ -104,16 +104,13 @@ document.addEventListener('DOMContentLoaded', async function () {
             const spinner = document.getElementById('spinner');
             const alertBox = document.getElementById('alert-box');
 
-            const isAdminCheckbox = document.getElementById('isAdminLogin');
-            const loginAsAdmin = isAdminCheckbox ? isAdminCheckbox.checked : false;
-
             btn.disabled = true; btnText.style.display = 'none'; spinner.style.display = 'block'; alertBox.style.display = 'none';
 
             try {
                 const response = await fetch('/api/Account/login', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ usernameOrEmail: usernameOrEmail, password, loginAsAdmin })
+                    body: JSON.stringify({ usernameOrEmail: usernameOrEmail, password, loginAsAdmin: true })
                 });
 
                 alertBox.style.display = 'block';
@@ -123,7 +120,25 @@ document.addEventListener('DOMContentLoaded', async function () {
                     
                     const urlParams = new URLSearchParams(window.location.search);
                     const returnUrl = urlParams.get('returnUrl');
-                    let redirectUrl = loginAsAdmin ? '/admin/profile.html' : (returnUrl || '/index.html');
+
+                    // Tự động nhận diện vai trò trực tiếp từ JWT để điều hướng không cần checkbox
+                    let redirectUrl = returnUrl || '/index.html';
+                    try {
+                        const rawPart = (data.token.split('.')[1] || '').replace(/-/g, '+').replace(/_/g, '/');
+                        const payload = JSON.parse(decodeURIComponent(escape(atob(rawPart))));
+                        const rawRoles = payload['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] || payload.role || [];
+                        const roles = (Array.isArray(rawRoles) ? rawRoles : [rawRoles]).map(r => String(r).toLowerCase());
+                        if (roles.includes('admin') || roles.includes('manager')) redirectUrl = '/admin/profile.html';
+                        else if (roles.includes('merchandiser')) redirectUrl = '/admin/products-hub.html';
+                        else if (roles.includes('accountant')) redirectUrl = '/admin/accounting.html';
+                        else if (roles.includes('it')) redirectUrl = '/admin/it-system.html';
+                        else if (roles.includes('staff')) redirectUrl = '/admin/bookings.html';
+                    } catch (err) {
+                        const fallbackAuth = typeof window.getAuthStatus === 'function' ? window.getAuthStatus() : null;
+                        if (fallbackAuth && fallbackAuth.isInternal && fallbackAuth.defaultHomeUrl) {
+                            redirectUrl = fallbackAuth.defaultHomeUrl;
+                        }
+                    }
 
                     alertBox.className = 'alert-success';
                     alertBox.innerHTML = 'Đăng nhập thành công! Đang chuyển hướng...';
@@ -174,7 +189,189 @@ document.addEventListener('DOMContentLoaded', async function () {
 
         let isAdmin = false;
         let isManager = false;
+        let isAccountant = false;
+        let isMerchandiser = false;
+        let isIT = false;
         let isStaff = false;
+
+        const ALL_ADMIN_TABS = [
+            'tab-profile', 'tab-password', 'tab-bookings', 'tab-cruises',
+            'tab-products-hub', 'tab-amenities', 'tab-promotions', 'tab-ads',
+            'tab-accounting', 'tab-chat', 'tab-admin', 'tab-it-system'
+        ];
+
+        const ROLE_TAB_MATRIX = {
+            admin: ['tab-profile', 'tab-password', 'tab-bookings', 'tab-cruises', 'tab-products-hub', 'tab-amenities', 'tab-promotions', 'tab-ads', 'tab-accounting', 'tab-chat', 'tab-admin', 'tab-it-system'],
+            manager: ['tab-profile', 'tab-password', 'tab-bookings', 'tab-cruises', 'tab-products-hub', 'tab-amenities', 'tab-promotions', 'tab-ads', 'tab-accounting', 'tab-chat', 'tab-admin'],
+            merchandiser: ['tab-profile', 'tab-password', 'tab-cruises', 'tab-products-hub', 'tab-amenities', 'tab-promotions', 'tab-ads'],
+            accountant: ['tab-profile', 'tab-password', 'tab-accounting', 'tab-bookings', 'tab-promotions'],
+            it: ['tab-profile', 'tab-password', 'tab-it-system', 'tab-admin', 'tab-products-hub'],
+            staff: ['tab-profile', 'tab-password', 'tab-bookings', 'tab-chat'],
+            customer: ['tab-profile', 'tab-password']
+        };
+
+        const ROLE_BANNER_META = {
+            admin: { title: 'Cấp độ truy cập: ADMIN (Cao nhất — Toàn hệ thống)', desc: 'Hiển thị đầy đủ 12/12 phân hệ: Sản phẩm, SEO, Email Marketing, Tài chính, Nhân sự, Live Chat & IT.' },
+            manager: { title: 'Cấp độ truy cập: MANAGER (Quản lý điều hành)', desc: 'Truy cập 11/12 phân hệ điều hành kinh doanh, sản phẩm, nhân sự, tài chính & CSKH (ẩn Hệ Thống IT & DB).' },
+            merchandiser: { title: 'Cấp độ truy cập: MERCHANDISER (Sản phẩm & Marketing)', desc: 'Chỉ hiển thị các phân hệ Du thuyền, Khách sạn, SEO Studio, Email Marketing, Tiện ích, Mã giảm giá & Popup.' },
+            accountant: { title: 'Cấp độ truy cập: ACCOUNTANT (Kế toán & Tài chính)', desc: 'Chỉ hiển thị phân hệ Kế toán doanh thu, Đối soát đặt phòng & Mã giảm giá.' },
+            it: { title: 'Cấp độ truy cập: IT (Kỹ thuật, DB & SEO)', desc: 'Chỉ hiển thị phân hệ Hệ thống IT & DB, Phân quyền nhân sự và Trung tâm Sản phẩm/SEO.' },
+            staff: { title: 'Cấp độ truy cập: STAFF (Nhân viên CSKH)', desc: 'Chỉ hiển thị Hồ sơ cá nhân, Quản lý Đặt phòng & Live Chat hỗ trợ khách hàng.' }
+        };
+
+        window.onAdminEmbedLoad = function (iframe) {
+            try {
+                const doc = iframe.contentDocument || iframe.contentWindow?.document;
+                if (!doc) return;
+                const hideStyle = doc.getElementById('dtvEmbedChromeHide') || doc.createElement('style');
+                hideStyle.id = 'dtvEmbedChromeHide';
+                hideStyle.textContent = `
+                    .main-header, .breadcrumbs-container, .main-footer, #dtvDebugDock { display: none !important; }
+                    body { background: #ffffff !important; }
+                    .content-wrapper, .container { padding-top: 10px !important; margin-top: 0 !important; max-width: 100% !important; }
+                `;
+                doc.head?.appendChild(hideStyle);
+            } catch (e) { }
+        };
+
+        function loadEmbedIframeIfNeeded(tabPaneEl) {
+            if (!tabPaneEl) return;
+            const iframe = tabPaneEl.querySelector('iframe[data-src]');
+            if (iframe && (!iframe.getAttribute('src') || iframe.getAttribute('src') === '')) {
+                iframe.setAttribute('src', iframe.getAttribute('data-src'));
+            }
+        }
+
+        window._loadedAdminTabData = window._loadedAdminTabData || new Set();
+        window.loadAdminTabDataOnce = function (tabId, force = false) {
+            if (!tabId) return;
+            if (!force && window._loadedAdminTabData.has(tabId)) return;
+            window._loadedAdminTabData.add(tabId);
+            if (tabId === 'tab-admin') {
+                loadAdminUsers();
+                if (isAdmin || isManager || isAccountant || isIT) {
+                    loadStaffPerformance();
+                    loadAuditDisputes();
+                }
+            } else if (tabId === 'tab-ads' && window.loadAds) {
+                window.loadAds();
+            } else if (tabId === 'tab-chat' && window.loadConversations) {
+                window.loadConversations();
+            } else if (tabId === 'tab-bookings') {
+                loadAdminBookings();
+            } else if (tabId === 'tab-cruises') {
+                loadAdminCruises();
+            }
+        };
+
+        let _realApiRoles = [];
+        window.applyRoleWorkspaceLayout = function () {
+            const authNow = typeof window.getAuthStatus === 'function' ? window.getAuthStatus() : null;
+            let effectiveRole = 'customer';
+
+            if (authNow && authNow.isLoggedIn) {
+                effectiveRole = (authNow.primaryRole || 'customer').toLowerCase();
+            } else if (_realApiRoles.length > 0) {
+                const lower = _realApiRoles.map(r => r.toLowerCase());
+                effectiveRole = lower.includes('admin') ? 'admin'
+                    : lower.includes('manager') ? 'manager'
+                    : lower.includes('accountant') ? 'accountant'
+                    : lower.includes('merchandiser') ? 'merchandiser'
+                    : lower.includes('it') ? 'it'
+                    : lower.includes('staff') ? 'staff' : 'customer';
+            }
+
+            isAdmin = effectiveRole === 'admin';
+            isManager = effectiveRole === 'manager';
+            isAccountant = effectiveRole === 'accountant';
+            isMerchandiser = effectiveRole === 'merchandiser';
+            isIT = effectiveRole === 'it';
+            isStaff = effectiveRole === 'staff';
+
+            const rolesContainer = document.getElementById('val-roles');
+            if (rolesContainer) {
+                const displayRoles = (authNow && authNow.debugRole)
+                    ? [effectiveRole.toUpperCase() + ' (Debug)']
+                    : _realApiRoles;
+                rolesContainer.innerHTML = '';
+                if (displayRoles.length > 0) {
+                    displayRoles.forEach(role => {
+                        rolesContainer.innerHTML += `<span class="role-badge ${role.toLowerCase().includes('admin') ? 'admin' : ''}">${role}</span>`;
+                    });
+                } else {
+                    rolesContainer.innerHTML = `<span style="color: #9ca3af">Customer</span>`;
+                }
+            }
+
+            const isInternalRoute = window.location.pathname.toLowerCase().includes('/admin/');
+            if (!isInternalRoute) return;
+
+            const isTabbedDashboard = document.querySelectorAll('.tab[data-target]').length > 0;
+            if (!isTabbedDashboard) {
+                if (document.getElementById('user-table-body') || document.getElementById('staff-perf-body')) {
+                    window.loadAdminTabDataOnce('tab-admin');
+                }
+                if (document.getElementById('bookings-table-body')) {
+                    window.loadAdminTabDataOnce('tab-bookings');
+                }
+                if (document.getElementById('cruises-grid-container')) {
+                    window.loadAdminTabDataOnce('tab-cruises');
+                }
+                return;
+            }
+
+            const allowedTabs = ROLE_TAB_MATRIX[effectiveRole] || ['tab-profile', 'tab-password'];
+            window._currentAllowedAdminTabs = allowedTabs;
+
+            const bannerTitle = document.getElementById('roleBannerTitle');
+            const bannerDesc = document.getElementById('roleBannerDesc');
+            const bannerCount = document.getElementById('roleBannerCount');
+            const meta = ROLE_BANNER_META[effectiveRole] || { title: `Role: ${effectiveRole.toUpperCase()}`, desc: 'Chỉ hiển thị các phân hệ được phân quyền.' };
+            if (bannerTitle) bannerTitle.innerText = meta.title + (authNow?.debugRole ? ' — Đang xem thử từ Debug' : '');
+            if (bannerDesc) bannerDesc.innerText = meta.desc;
+            if (bannerCount) bannerCount.innerText = `${allowedTabs.length} / ${ALL_ADMIN_TABS.length} phân hệ`;
+
+            let hasVisibleActiveTab = false;
+            ALL_ADMIN_TABS.forEach(tabId => {
+                const navEl = document.getElementById(tabId + '-nav');
+                const paneEl = document.getElementById(tabId);
+                const isAllowed = allowedTabs.includes(tabId);
+
+                if (navEl) {
+                    if (isAllowed) {
+                        navEl.style.setProperty('display', 'inline-flex', 'important');
+                        if (navEl.classList.contains('active')) hasVisibleActiveTab = true;
+                    } else {
+                        navEl.style.setProperty('display', 'none', 'important');
+                        navEl.classList.remove('active');
+                    }
+                }
+                if (paneEl && !isAllowed) {
+                    paneEl.classList.remove('active');
+                    paneEl.style.display = 'none';
+                }
+            });
+
+            let curActivePane = document.querySelector('.tab-content.active');
+            if (!hasVisibleActiveTab && allowedTabs.length > 0) {
+                const firstTabId = allowedTabs[0];
+                const firstNav = document.getElementById(firstTabId + '-nav');
+                const firstPane = document.getElementById(firstTabId);
+                if (firstNav) firstNav.classList.add('active');
+                if (firstPane) {
+                    firstPane.style.display = '';
+                    firstPane.classList.add('active');
+                    curActivePane = firstPane;
+                }
+            } else if (curActivePane) {
+                curActivePane.style.display = '';
+            }
+
+            if (curActivePane) {
+                loadEmbedIframeIfNeeded(curActivePane);
+                window.loadAdminTabDataOnce(curActivePane.id);
+            }
+        };
 
         // --- Fetch Profile Data ---
         async function loadProfile() {
@@ -228,38 +425,28 @@ document.addEventListener('DOMContentLoaded', async function () {
 
                     // Roles
                     const userRoles = data.roles || data.Roles || [];
-                    const rolesContainer = document.getElementById('val-roles');
-                    if (rolesContainer) {
-                        rolesContainer.innerHTML = '';
-                        if (userRoles.length > 0) {
-                            userRoles.forEach(role => {
-                                rolesContainer.innerHTML += `<span class="role-badge ${role.toLowerCase() === 'admin' ? 'admin' : ''}">${role}</span>`;
-                            });
-                        } else {
-                            rolesContainer.innerHTML = `<span style="color: #9ca3af">Customer</span>`;
-                        }
-                    }
+                    _realApiRoles = userRoles;
 
-                    // Determine roles (we still need this even if no rolesContainer)
+                    let realHasInternal = false;
                     if (userRoles.length > 0) {
                         userRoles.forEach(role => {
-                            if (role.toLowerCase() === 'admin') isAdmin = true;
-                            if (role.toLowerCase() === 'manager') isManager = true;
-                            if (role.toLowerCase() === 'staff') isStaff = true;
+                            const rl = role.toLowerCase();
+                            if (['admin', 'manager', 'accountant', 'merchandiser', 'it', 'staff'].includes(rl)) realHasInternal = true;
                         });
                     }
 
-                    // Router & Access Control
+                    // Router & Access Control (tôn trọng debugRole nếu user gốc là nội bộ)
                     const isInternalRoute = window.location.pathname.includes('/admin/');
-                    
-                    if (isAdmin || isManager || isStaff) {
-                        // Admin/Staff/Manager
-                        if (!isInternalRoute) {
+                    const authNow = typeof window.getAuthStatus === 'function' ? window.getAuthStatus() : null;
+                    const effectiveInternal = authNow ? authNow.isInternal : realHasInternal;
+                    const isCustomerPreview = localStorage.getItem('dtv_preview_customer_mode') === '1' || (authNow?.debugRole === 'customer');
+
+                    if (effectiveInternal) {
+                        if (!isInternalRoute && !isCustomerPreview) {
                             window.location.replace('/admin/profile.html');
                             return;
                         }
                     } else {
-                        // Customer
                         if (isInternalRoute) {
                             window.location.replace('/profile.html');
                             return;
@@ -270,48 +457,8 @@ document.addEventListener('DOMContentLoaded', async function () {
                     const mainHeader = document.getElementById('main-header');
                     if (mainHeader) mainHeader.style.opacity = '1';
 
-                    // Show Admin Tab Navigation only if it exists in HTML
-                    const tabAdminNav = document.getElementById('tab-admin-nav');
-                    if (tabAdminNav && (isAdmin || isManager || isStaff)) {
-                        tabAdminNav.style.display = 'block';
-                        loadAdminUsers();
-                        loadStaffPerformance();
-                        loadAuditDisputes();
-                    }
-
-                    const tabPromotionsNav = document.getElementById('tab-promotions-nav');
-                    if (tabPromotionsNav && (isAdmin || isManager || isStaff)) {
-                        tabPromotionsNav.style.display = 'block';
-                    }
-
-                    const tabAdsNav = document.getElementById('tab-ads-nav');
-                    if (tabAdsNav && (isAdmin || isManager || isStaff)) {
-                        tabAdsNav.style.display = 'block';
-                        if (window.loadAds) window.loadAds();
-                    }
-
-                    const tabChatNav = document.getElementById('tab-chat-nav');
-                    if (tabChatNav && (isAdmin || isManager || isStaff)) {
-                        tabChatNav.style.display = 'block';
-                        if (window.loadConversations) window.loadConversations();
-                    }
-                    
-                    const tabBookingsNav = document.getElementById('tab-bookings-nav');
-                    if (tabBookingsNav && (isAdmin || isManager || isStaff)) {
-                        tabBookingsNav.style.display = 'block';
-                        loadAdminBookings();
-                    }
-                    
-                    const tabNotesNav = document.getElementById('tab-notes-nav');
-                    if (tabNotesNav && (isAdmin || isManager || isStaff)) {
-                        tabNotesNav.style.display = 'block';
-                    }
-                    
-                    const tabCruisesNav = document.getElementById('tab-cruises-nav');
-                    if (tabCruisesNav && (isAdmin || isManager || isStaff)) {
-                        tabCruisesNav.style.display = 'block';
-                        loadAdminCruises();
-                    }
+                    // Áp dụng phân quyền hiển thị tab theo Role (hỗ trợ cả chuyển nhanh qua Debug Dock)
+                    window.applyRoleWorkspaceLayout();
 
                     if (window.location.pathname.includes('users.html')) {
                         loadAdminUsers();
@@ -333,27 +480,31 @@ document.addEventListener('DOMContentLoaded', async function () {
         
         loadProfile();
 
-        // --- Tab Logic ---
+        // --- Tab Logic (Chặn truy cập các tab ngoài phân quyền Role) ---
         const tabs = document.querySelectorAll('.tab');
         const tabContents = document.querySelectorAll('.tab-content');
         
         tabs.forEach(tab => {
             tab.addEventListener('click', () => {
+                const targetId = tab.getAttribute('data-target');
+                if (Array.isArray(window._currentAllowedAdminTabs) && !window._currentAllowedAdminTabs.includes(targetId)) {
+                    return;
+                }
+
                 tabs.forEach(t => t.classList.remove('active'));
                 tabContents.forEach(c => {
                     c.classList.remove('active');
-                    c.style.display = ''; // clear inline display:none so CSS class works
+                    c.style.display = '';
                 });
                 
                 tab.classList.add('active');
-                const targetId = tab.getAttribute('data-target');
                 const targetEl = document.getElementById(targetId);
                 if (targetEl) {
+                    targetEl.style.display = '';
                     targetEl.classList.add('active');
-                    if (targetId === 'tab-admin') {
-                        loadAdminUsers();
-                        loadStaffPerformance();
-                        loadAuditDisputes();
+                    loadEmbedIframeIfNeeded(targetEl);
+                    if (typeof window.loadAdminTabDataOnce === 'function') {
+                        window.loadAdminTabDataOnce(targetId);
                     }
                 }
             });
@@ -979,7 +1130,7 @@ document.addEventListener('DOMContentLoaded', async function () {
 
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
-                    <td style="font-weight: 500;">
+                    <td style="font-weight: 500; white-space: nowrap;">
                         ${b.bookingCode}
                         <button onclick="copyToClipboard('${b.bookingCode}')" style="background:none; border:none; cursor:pointer; padding:0 5px;" title="Sao chép"><img src="/images/icons/clipboard.png" class="app-icon" alt="📋"></button>
                     </td>
@@ -996,7 +1147,7 @@ document.addEventListener('DOMContentLoaded', async function () {
                             <img src="/images/icons/note-edit.png" class="app-icon" alt=""> ${b.note}
                         </div>
                     </td>
-                    <td>${statusHtml}</td>
+                    <td style="white-space: nowrap;">${statusHtml}</td>
                 `;
                 tbody.appendChild(tr);
             });
@@ -1058,153 +1209,300 @@ document.addEventListener('DOMContentLoaded', async function () {
             });
         }
 
-        // --- Fetch Admin Cruises Data with Filters & Maintenance Controls ---
+        // --- Fetch & Render Unified Cruises + Hotels Catalog (5 items/page) ---
         let allAdminCruises = [];
+        let allAdminHotels = [];
+        let allAdminDestinations = [];
+        let adminCatalogPage = 1;
+        const ADMIN_CATALOG_PAGE_SIZE = 5;
 
-        async function loadAdminCruises() {
+        async function loadAdminCatalog() {
+            const container = document.getElementById('cruises-grid-container');
+            if (!container) return;
             try {
-                // Fetch all cruises including maintenance items
-                const res = await fetch('/api/Cruises?pageSize=100&includeInactive=true');
-                if (res.ok) {
-                    const json = await res.json();
-                    allAdminCruises = json.data || [];
-                    
-                    // Populate destinations dropdown for filter
-                    populateCruiseDestFilter();
-                    
-                    // Bind filter event listeners once
-                    setupCruiseFilterEvents();
-                    
-                    // Render with current filter
-                    renderAdminCruisesGrid();
+                const [cruiseRes, hotelRes, destRes] = await Promise.allSettled([
+                    fetch('/api/Cruises?pageSize=200&includeInactive=true'),
+                    fetch('/api/Hotels?pageSize=200&includeInactive=true'),
+                    fetch('/api/Destinations')
+                ]);
+
+                if (cruiseRes.status === 'fulfilled' && cruiseRes.value.ok) {
+                    const cJson = await cruiseRes.value.json();
+                    allAdminCruises = cJson.data || [];
                 }
+                if (hotelRes.status === 'fulfilled' && hotelRes.value.ok) {
+                    const hJson = await hotelRes.value.json();
+                    allAdminHotels = hJson.data || [];
+                }
+                if (destRes.status === 'fulfilled' && destRes.value.ok) {
+                    allAdminDestinations = await destRes.value.json();
+                }
+
+                // Honor ?type=hotel / ?type=cruise / ?tab=hotels on initial load
+                const typeSel = document.getElementById('filter-product-type');
+                if (typeSel && typeSel.dataset.urlApplied !== 'true') {
+                    const params = new URLSearchParams(window.location.search);
+                    const pType = params.get('type') || (params.get('tab') === 'hotels' ? 'hotel' : '');
+                    if (pType === 'hotel' || pType === 'cruise') {
+                        typeSel.value = pType;
+                    }
+                    typeSel.dataset.urlApplied = 'true';
+                }
+
+                populateCruiseDestFilter();
+                setupCruiseFilterEvents();
+                renderAdminCruisesGrid();
             } catch (err) {
-                console.error("Lỗi lấy danh sách du thuyền:", err);
+                console.error("Lỗi tải danh mục Du Thuyền & Khách Sạn:", err);
             }
         }
 
+        async function loadAdminCruises() {
+            await loadAdminCatalog();
+        }
+
+        async function loadAdminHotels() {
+            await loadAdminCatalog();
+        }
+
+        window.goAdminCatalogPage = function (page) {
+            adminCatalogPage = page;
+            renderAdminCruisesGrid();
+        };
+
+        window.toggleHotelMaintenance = function (id) {
+            const h = allAdminHotels.find(x => x.hotelId === id);
+            const actionText = h && h.isActive ? 'đưa vào bảo trì / tạm ngưng' : 'mở bán lại';
+            Popup.confirm('Xác nhận bảo trì khách sạn', `Bạn muốn ${actionText} "${h ? h.name : 'ID #' + id}"?`, async () => {
+                const res = await fetch(`/api/Hotels/${id}/toggle-maintenance`, { method: 'PUT', headers: { 'Authorization': 'Bearer ' + token } });
+                if (res.ok) {
+                    const data = await res.json();
+                    Popup.show('Thành công', data.message || 'Đã cập nhật trạng thái khách sạn.', 'success');
+                    await loadAdminCatalog();
+                } else {
+                    Popup.show('Lỗi', 'Không thể cập nhật trạng thái.', 'error');
+                }
+            });
+        };
+
+        window.deleteAdminHotel = function (id) {
+            const h = allAdminHotels.find(x => x.hotelId === id);
+            Popup.confirm('Xác nhận xóa khách sạn', `Bạn có chắc muốn xóa "${h ? h.name : 'ID #' + id}"?`, async () => {
+                const res = await fetch(`/api/Hotels/${id}`, { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + token } });
+                if (res.ok) {
+                    Popup.show('Thành công', 'Đã xóa khách sạn.', 'success');
+                    await loadAdminCatalog();
+                } else {
+                    Popup.show('Lỗi', 'Không thể xóa khách sạn.', 'error');
+                }
+            });
+        };
+
         async function populateCruiseDestFilter() {
             const destSelect = document.getElementById('filter-cruise-dest');
-            if (!destSelect || destSelect.dataset.loaded === 'true') return;
-            try {
-                const res = await fetch('/api/Destinations');
-                if (res.ok) {
-                    const dests = await res.json();
-                    destSelect.innerHTML = '<option value="">Tất cả khu vực</option>' + dests.map(d => `<option value="${d.destinationId}">${d.name}</option>`).join('');
-                    destSelect.dataset.loaded = 'true';
-                }
-            } catch {}
+            if (!destSelect) return;
+            const prev = destSelect.value;
+
+            const destOpts = allAdminDestinations.map(d =>
+                `<option value="dest:${d.destinationId}">${d.name}</option>`
+            );
+            const hotelDistricts = Array.from(new Set(
+                allAdminHotels.map(h => (h.district || '').trim()).filter(Boolean)
+            ));
+            const distOpts = hotelDistricts.map(dist =>
+                `<option value="dist:${dist}">${dist} (Khách sạn)</option>`
+            );
+
+            destSelect.innerHTML = '<option value="">Tất cả khu vực</option>' + destOpts.join('') + distOpts.join('');
+            if (prev) destSelect.value = prev;
         }
 
         let cruiseFiltersBound = false;
         function setupCruiseFilterEvents() {
             if (cruiseFiltersBound) return;
-            const searchInput = document.getElementById('filter-cruise-search');
-            const destSelect = document.getElementById('filter-cruise-dest');
-            const statusSelect = document.getElementById('filter-cruise-status');
-            const sortSelect = document.getElementById('filter-cruise-sort');
-
-            if (searchInput) searchInput.addEventListener('input', renderAdminCruisesGrid);
-            if (destSelect) destSelect.addEventListener('change', renderAdminCruisesGrid);
-            if (statusSelect) statusSelect.addEventListener('change', renderAdminCruisesGrid);
-            if (sortSelect) sortSelect.addEventListener('change', renderAdminCruisesGrid);
+            const filterIds = [
+                'filter-cruise-search',
+                'filter-product-type',
+                'filter-cruise-dest',
+                'filter-cruise-status',
+                'filter-cruise-sort'
+            ];
+            filterIds.forEach(fid => {
+                const el = document.getElementById(fid);
+                if (!el) return;
+                const evt = fid.includes('search') ? 'input' : 'change';
+                el.addEventListener(evt, () => {
+                    adminCatalogPage = 1;
+                    renderAdminCruisesGrid();
+                });
+            });
             cruiseFiltersBound = true;
         }
 
+        function buildUnifiedAdminProducts() {
+            const cruiseItems = allAdminCruises.map(c => {
+                const slugName = typeof window.generateSlug === 'function' ? window.generateSlug(c.name || '') : '';
+                const hasMap = Boolean(c.mapUrl || (c.latitude && c.longitude));
+                return {
+                    kind: 'cruise',
+                    id: c.cruiseId,
+                    name: c.name || 'Du thuyền',
+                    area: c.destinationName || 'Hạ Long',
+                    destKey: `dest:${c.destinationId || ''}`,
+                    thumbnail: c.thumbnailUrl || '/images/default-cruise.jpg',
+                    fallbackImg: '/images/default-cruise.jpg',
+                    rating: Number(c.averageRating || 0),
+                    reviewCount: Number(c.reviewCount || 0),
+                    starLabel: `${c.averageRating || '5.0'} (${c.reviewCount || 0})`,
+                    price: Number(c.startingPrice || 0),
+                    extraLabel: c.totalCabins ? `${c.totalCabins} cabin` : '',
+                    isActive: Boolean(c.isActive),
+                    hasMap,
+                    editUrl: `/admin/cruise-editor.html?id=${c.cruiseId}`,
+                    viewUrl: `/du-thuyen/${c.cruiseId}-${slugName}`
+                };
+            });
+
+            const hotelItems = allAdminHotels.map(h => {
+                const hasMap = Boolean(h.mapUrl || (h.latitude && h.longitude));
+                return {
+                    kind: 'hotel',
+                    id: h.hotelId,
+                    name: h.name || 'Khách sạn',
+                    area: h.district || 'Hạ Long',
+                    destKey: `dist:${(h.district || '').trim()}`,
+                    thumbnail: h.thumbnailUrl || '/images/hero-bg.jpg',
+                    fallbackImg: '/images/hero-bg.jpg',
+                    rating: Number(h.averageRating || h.starRating || 0),
+                    reviewCount: Number(h.reviewCount || 0),
+                    starLabel: `${h.starRating || 5} sao · ${h.averageRating || '5.0'} (${h.reviewCount || 0})`,
+                    price: Number(h.startingPrice || 0),
+                    extraLabel: `${h.roomTypeCount || 0} hạng phòng`,
+                    isActive: Boolean(h.isActive),
+                    hasMap,
+                    editUrl: `/admin/hotel-editor.html?id=${h.hotelId}`,
+                    viewUrl: h.canonicalUrl || `/hotel-detail.html?id=${h.hotelId}`
+                };
+            });
+
+            return [...cruiseItems, ...hotelItems];
+        }
+
         function renderAdminCruisesGrid() {
-            const grid = document.getElementById('cruises-grid-container');
-            if (!grid) return;
+            const container = document.getElementById('cruises-grid-container');
+            const paginationEl = document.getElementById('catalog-pagination');
+            if (!container) return;
 
             const searchVal = (document.getElementById('filter-cruise-search')?.value || '').trim().toLowerCase();
+            const typeVal = document.getElementById('filter-product-type')?.value || 'all';
             const destVal = document.getElementById('filter-cruise-dest')?.value || '';
             const statusVal = document.getElementById('filter-cruise-status')?.value || 'all';
             const sortVal = document.getElementById('filter-cruise-sort')?.value || 'rating';
 
-            let filtered = allAdminCruises.filter(c => {
-                // Search keyword
+            let filtered = buildUnifiedAdminProducts().filter(item => {
+                if (typeVal !== 'all' && item.kind !== typeVal) return false;
                 if (searchVal) {
-                    const matchName = (c.name || '').toLowerCase().includes(searchVal);
-                    const matchDest = (c.destinationName || '').toLowerCase().includes(searchVal);
-                    if (!matchName && !matchDest) return false;
+                    const matchName = item.name.toLowerCase().includes(searchVal);
+                    const matchArea = item.area.toLowerCase().includes(searchVal);
+                    if (!matchName && !matchArea) return false;
                 }
-                // Destination
-                if (destVal && c.destinationId && c.destinationId.toString() !== destVal) {
-                    return false;
+                if (destVal) {
+                    if (destVal.startsWith('dest:') && item.kind === 'cruise' && item.destKey !== destVal) return false;
+                    if (destVal.startsWith('dest:') && item.kind === 'hotel') return false;
+                    if (destVal.startsWith('dist:') && item.kind === 'hotel' && item.destKey !== destVal) return false;
+                    if (destVal.startsWith('dist:') && item.kind === 'cruise') return false;
                 }
-                // Status
-                if (statusVal === 'active' && !c.isActive) return false;
-                if (statusVal === 'maintenance' && c.isActive) return false;
-
+                if (statusVal === 'active' && !item.isActive) return false;
+                if (statusVal === 'maintenance' && item.isActive) return false;
                 return true;
             });
 
-            // Sorting
             if (sortVal === 'newest') {
-                filtered.sort((a, b) => b.cruiseId - a.cruiseId);
+                filtered.sort((a, b) => b.id - a.id);
             } else if (sortVal === 'name') {
-                filtered.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+                filtered.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
             } else {
-                // Default: rating
-                filtered.sort((a, b) => (b.averageRating || 0) - (a.averageRating || 0));
+                filtered.sort((a, b) => b.rating - a.rating || b.id - a.id);
             }
 
             if (filtered.length === 0) {
-                grid.innerHTML = `
-                    <div style="grid-column: 1/-1; text-align: center; padding: 50px 20px; background: #ffffff; border-radius: 12px; border: 1.5px dashed #cbd5e1;">
+                container.innerHTML = `
+                    <div style="text-align: center; padding: 44px 20px; background: #ffffff; border-radius: 12px; border: 1.5px dashed #cbd5e1;">
                         <img src="/images/icons/cruise-yacht.png" class="app-icon-xl" alt="" style="opacity: 0.4; margin-bottom: 12px;">
-                        <h4 style="font-family: 'Playfair Display', serif; color: #334155; margin-bottom: 6px;">Không tìm thấy du thuyền phù hợp</h4>
-                        <p style="color: #64748b; font-size: 13.5px; margin: 0;">Hãy thử điều chỉnh từ khóa tìm kiếm hoặc bỏ chọn bộ lọc trạng thái / khu vực.</p>
+                        <h4 style="font-family: 'Playfair Display', serif; color: #334155; margin: 0 0 6px;">Không tìm thấy sản phẩm phù hợp</h4>
+                        <p style="color: #64748b; font-size: 13.5px; margin: 0;">Hãy thử điều chỉnh bộ lọc loại sản phẩm, từ khóa, khu vực hoặc trạng thái.</p>
                     </div>`;
+                if (paginationEl) paginationEl.innerHTML = '';
                 return;
             }
 
-            grid.innerHTML = '';
-            filtered.forEach(c => {
-                const div = document.createElement('div');
-                div.className = 'cruise-card';
-                div.style.position = 'relative';
-                div.style.overflow = 'hidden';
-                div.style.borderRadius = '14px';
-                div.style.boxShadow = '0 4px 16px rgba(0,0,0,0.06)';
-                div.style.border = c.isActive ? '1px solid #e2e8f0' : '1.5px solid #fde68a';
-                div.style.background = c.isActive ? '#ffffff' : '#fffbeb';
+            const totalItems = filtered.length;
+            const totalPages = Math.max(1, Math.ceil(totalItems / ADMIN_CATALOG_PAGE_SIZE));
+            if (adminCatalogPage > totalPages) adminCatalogPage = totalPages;
+            if (adminCatalogPage < 1) adminCatalogPage = 1;
 
-                const statusBadge = c.isActive
-                    ? `<span style="position: absolute; top: 12px; right: 12px; background: rgba(220, 252, 231, 0.95); color: #15803d; border: 1px solid #86efac; padding: 4px 10px; border-radius: 20px; font-size: 11.5px; font-weight: 700; backdrop-filter: blur(4px); box-shadow: 0 2px 6px rgba(0,0,0,0.1); z-index: 2;">🟢 Đang hoạt động</span>`
-                    : `<span style="position: absolute; top: 12px; right: 12px; background: rgba(254, 243, 199, 0.95); color: #b45309; border: 1px solid #fde68a; padding: 4px 10px; border-radius: 20px; font-size: 11.5px; font-weight: 700; backdrop-filter: blur(4px); box-shadow: 0 2px 6px rgba(0,0,0,0.1); z-index: 2;">🟡 Đang bảo trì</span>`;
+            const startIdx = (adminCatalogPage - 1) * ADMIN_CATALOG_PAGE_SIZE;
+            const pageItems = filtered.slice(startIdx, startIdx + ADMIN_CATALOG_PAGE_SIZE);
 
-                div.innerHTML = `
-                    <div style="position: relative; height: 180px; overflow: hidden;">
-                        <img src="${c.thumbnailUrl || '/images/default-cruise.jpg'}" alt="${c.name}" class="cruise-img" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.src='/images/default-cruise.jpg'">
-                        ${statusBadge}
-                    </div>
-                    <div class="cruise-card-body" style="padding: 18px; display: flex; flex-direction: column; flex: 1;">
-                        <h3 class="cruise-title" style="margin: 0 0 8px; font-size: 17px; font-weight: 700; line-height: 1.35;">
-                            <a href="/du-thuyen/${c.cruiseId}-${window.generateSlug(c.name)}" style="color: #0f172a; text-decoration: none;">${c.name}</a>
-                        </h3>
-                        <div class="cruise-meta mb-3" style="display: flex; gap: 12px; font-size: 13px; color: #64748b; margin-bottom: 14px;">
-                            <span class="rating" style="display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: #b45309;">
-                                <img src="/images/icons/rating-star.png" class="app-icon-sm" alt=""> ${c.averageRating || '5.0'} (${c.reviewCount || 0})
-                            </span>
-                            <span class="destination" style="display: inline-flex; align-items: center; gap: 4px;">
-                                <img src="/images/icons/departure-calendar.png" class="app-icon-sm" alt=""> ${c.destinationName || 'Hạ Long'}
-                            </span>
+            container.innerHTML = pageItems.map(item => {
+                const isHotel = item.kind === 'hotel';
+                const typeBadge = isHotel
+                    ? `<span style="background:#fef3c7;color:#b45309;border:1px solid #fde68a;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;">Khách Sạn</span>`
+                    : `<span style="background:#ccfbf1;color:#0f766e;border:1px solid #99f6e4;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;">Du Thuyền</span>`;
+                const statusBadge = item.isActive
+                    ? `<span style="background:#dcfce7;color:#15803d;border:1px solid #86efac;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;">Đang hoạt động</span>`
+                    : `<span style="background:#fef3c7;color:#b45309;border:1px solid #fde68a;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;">Đang bảo trì</span>`;
+                const mapBadge = item.hasMap
+                    ? `<span style="background:#e0f2fe;color:#0369a1;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;">Đã gắn Map</span>`
+                    : '';
+
+                const editColor = isHotel ? '#f59e0b' : '#0d9488';
+                const toggleCall = isHotel ? `window.toggleHotelMaintenance(${item.id})` : `window.toggleCruiseMaintenance(${item.id})`;
+                const deleteCall = isHotel ? `window.deleteAdminHotel(${item.id})` : `window.deleteCruise(${item.id})`;
+                const priceTxt = item.price > 0 ? `${item.price.toLocaleString('vi-VN')} đ` : 'Liên hệ';
+
+                return `
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 16px;border-radius:12px;border:${item.isActive ? '1px solid #e2e8f0' : '1.5px solid #fde68a'};background:${item.isActive ? '#ffffff' : '#fffbeb'};box-shadow:0 2px 8px rgba(15,23,42,0.04);flex-wrap:wrap;">
+                        <div style="display:flex;align-items:center;gap:14px;flex:1;min-width:260px;">
+                            <img src="${item.thumbnail}" alt="${item.name}" style="width:86px;height:62px;object-fit:cover;border-radius:8px;flex-shrink:0;border:1px solid #e2e8f0;" onerror="this.src='${item.fallbackImg}'">
+                            <div style="min-width:0;flex:1;">
+                                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+                                    ${typeBadge}
+                                    ${statusBadge}
+                                    ${mapBadge}
+                                </div>
+                                <div style="font-size:15.5px;font-weight:700;line-height:1.3;margin-bottom:3px;">
+                                    <a href="${item.viewUrl}" target="_blank" style="color:#0f172a;text-decoration:none;">${item.name}</a>
+                                </div>
+                                <div style="font-size:12.5px;color:#64748b;display:flex;gap:10px;flex-wrap:wrap;">
+                                    <span>Khu vực: <strong>${item.area}</strong></span>
+                                    <span>★ ${item.starLabel}</span>
+                                    <span>Giá từ: <strong style="color:#0d9488;">${priceTxt}</strong></span>
+                                    ${item.extraLabel ? `<span>${item.extraLabel}</span>` : ''}
+                                </div>
+                            </div>
                         </div>
-                        <div class="cruise-footer" style="display: flex; gap: 6px; margin-top: auto; padding-top: 12px; border-top: 1px solid #f1f5f9; flex-wrap: wrap;">
-                            <a href="/admin/cruise-editor.html?id=${c.cruiseId}" style="flex: 1.2; text-align: center; border-radius: 8px; padding: 8px 12px; font-size: 13px; font-weight: 600; cursor: pointer; background: #0d9488; color: white; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px;">
-                                <img src="/images/icons/edit-pencil.png" class="app-icon-sm" alt="" style="filter: brightness(0) invert(1);"> Sửa
-                            </a>
-                            <button type="button" onclick="window.toggleCruiseMaintenance(${c.cruiseId})" style="flex: 1.4; text-align: center; border-radius: 8px; padding: 8px 10px; border: 1.5px solid ${c.isActive ? '#f59e0b' : '#10b981'}; color: ${c.isActive ? '#b45309' : '#047857'}; background: ${c.isActive ? '#fffbeb' : '#f0fdf4'}; font-size: 12.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px;" title="${c.isActive ? 'Tạm dừng du thuyền để bảo trì' : 'Mở lại du thuyền cho khách đặt'}">
-                                <img src="/images/icons/${c.isActive ? 'pending-hourglass' : 'check'}.png" class="app-icon-sm" alt=""> ${c.isActive ? 'Bảo trì' : 'Mở lại'}
-                            </button>
-                            <button type="button" onclick="window.deleteCruise(${c.cruiseId})" style="border-radius: 8px; padding: 8px 10px; border: 1.5px solid #fecaca; color: #dc2626; background: #fef2f2; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;" title="Xóa">
-                                <img src="/images/icons/close.png" class="app-icon-sm" alt="">
-                            </button>
+                        <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;flex-wrap:wrap;">
+                            <a href="${item.editUrl}" style="border-radius:8px;padding:7px 14px;font-size:13px;font-weight:600;background:${editColor};color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:5px;">Sửa</a>
+                            <button type="button" onclick="${toggleCall}" style="border-radius:8px;padding:7px 12px;border:1.5px solid ${item.isActive ? '#f59e0b' : '#10b981'};color:${item.isActive ? '#b45309' : '#047857'};background:${item.isActive ? '#fffbeb' : '#f0fdf4'};font-size:12.5px;font-weight:600;cursor:pointer;">${item.isActive ? 'Bảo trì' : 'Mở lại'}</button>
+                            <button type="button" onclick="${deleteCall}" style="border-radius:8px;padding:7px 12px;border:1.5px solid #fecaca;color:#dc2626;background:#fef2f2;font-size:12.5px;font-weight:600;cursor:pointer;">Xóa</button>
                         </div>
                     </div>
                 `;
-                grid.appendChild(div);
-            });
+            }).join('');
+
+            if (paginationEl) {
+                if (window.DtvPaginate && typeof window.DtvPaginate.renderBar === 'function') {
+                    window.DtvPaginate.renderBar({
+                        container: paginationEl,
+                        currentPage: adminCatalogPage,
+                        totalItems,
+                        pageSize: ADMIN_CATALOG_PAGE_SIZE,
+                        maxButtons: 8,
+                        onPageChange: (p) => window.goAdminCatalogPage(p)
+                    });
+                }
+            }
         }
 
         // Global Toggle Maintenance for Cruise
@@ -1222,7 +1520,7 @@ document.addEventListener('DOMContentLoaded', async function () {
                     if (res.ok) {
                         const data = await res.json();
                         Popup.show('Thành công', data.message || 'Đã cập nhật trạng thái du thuyền.', 'success');
-                        await loadAdminCruises();
+                        await loadAdminCatalog();
                     } else {
                         let msg = 'Lỗi cập nhật trạng thái.';
                         try { const e = await res.json(); msg = e.message || msg; } catch {}
@@ -1275,6 +1573,21 @@ document.addEventListener('DOMContentLoaded', async function () {
             document.getElementById('cruiseModal').style.display = 'flex';
             window.switchCruiseModalTab('form');
         };
+
+        const modalThumbInput = document.getElementById('cruise-thumb-input');
+        const modalPreviewImg = document.getElementById('cruise-preview-img');
+        if (modalThumbInput && modalPreviewImg) {
+            modalThumbInput.addEventListener('input', () => {
+                modalPreviewImg.src = modalThumbInput.value || '/images/default-cruise.jpg';
+            });
+        }
+        if (modalPreviewImg) {
+            modalPreviewImg.addEventListener('error', () => {
+                if (!modalPreviewImg.src.endsWith('/images/default-cruise.jpg')) {
+                    modalPreviewImg.src = '/images/default-cruise.jpg';
+                }
+            });
+        }
         
         window.editCruise = async function(id) {
             try {
@@ -1381,14 +1694,18 @@ document.addEventListener('DOMContentLoaded', async function () {
                         const roleStr = targetRoles.join(', ') || 'Customer';
                         let actionsHtml = '';
                         
-                        // Assign Role dropdown (Admin & Manager)
-                        if (isAdmin || isManager) {
+                        // Assign Role dropdown (Admin, Manager, IT)
+                        if (isAdmin || isManager || isIT) {
                             let roleOptions = `<option value="Customer" ${targetRoles.includes('Customer')?'selected':''}>Customer (Khách hàng)</option>
-                                               <option value="Staff" ${targetRoles.includes('Staff')?'selected':''}>Staff (Nhân viên tư vấn)</option>
-                                               <option value="Accountant" ${targetRoles.includes('Accountant')?'selected':''}>Accountant (Kế toán)</option>`;
+                                               <option value="Staff" ${targetRoles.includes('Staff')?'selected':''}>Staff (Nhân viên CSKH)</option>
+                                               <option value="Merchandiser" ${targetRoles.includes('Merchandiser')?'selected':''}>Merchandiser (Quản lý Sản phẩm)</option>`;
+                            if (isAdmin || isIT) {
+                                roleOptions += `<option value="Accountant" ${targetRoles.includes('Accountant')?'selected':''}>Accountant (Kế toán)</option>
+                                                <option value="IT" ${targetRoles.includes('IT')?'selected':''}>IT (Kỹ thuật & Hệ thống)</option>
+                                                <option value="Manager" ${targetRoles.includes('Manager')?'selected':''}>Manager (Quản lý)</option>`;
+                            }
                             if (isAdmin) {
-                                roleOptions += `<option value="Manager" ${targetRoles.includes('Manager')?'selected':''}>Manager (Quản lý)</option>
-                                                <option value="Admin" ${targetRoles.includes('Admin')?'selected':''}>Admin (Quản trị viên)</option>`;
+                                roleOptions += `<option value="Admin" ${targetRoles.includes('Admin')?'selected':''}>Admin (Quản trị viên)</option>`;
                             }
                             actionsHtml += `<select onchange="assignRole('${id}', this.value)" style="padding:5px 8px; margin-right:8px; border-radius:6px; border:1px solid #cbd5e1; font-size:12.5px; color:#1e293b; background:#ffffff;">
                                               <option value="" disabled selected>Đổi Quyền</option>
@@ -1396,9 +1713,9 @@ document.addEventListener('DOMContentLoaded', async function () {
                                             </select>`;
                         }
 
-                        // Reset password (Admin, Manager, Staff can reset Customer)
+                        // Reset password (Admin, IT, Manager, Staff can reset Customer)
                         const isTargetCustomer = targetRoles.length === 0 || targetRoles.includes('Customer');
-                        if (isAdmin || isManager || (isStaff && isTargetCustomer)) {
+                        if (isAdmin || isIT || isManager || (isStaff && isTargetCustomer)) {
                              actionsHtml += `<button class="btn-sm btn-outline" style="margin-right:8px; border-color:#0d9488; color:#0d9488;" onclick="resetPassword('${id}')">Reset Mật khẩu</button>`;
                         }
 
@@ -1411,17 +1728,22 @@ document.addEventListener('DOMContentLoaded', async function () {
 
                         const tr = document.createElement('tr');
                         tr.innerHTML = `
-                            <td style="font-size: 13px; color: #6b7280;">${id.substring(0, 8)}...</td>
+                            <td style="font-size: 13px; color: #6b7280; white-space: nowrap;">${id.substring(0, 8)}...</td>
                             <td style="font-weight: 500;">${fullName}</td>
-                            <td>${email}</td>
-                            <td><span class="role-badge" style="background:#f3f4f6; color:#374151; border-color:#d1d5db;">${roleStr}</span></td>
-                            <td style="text-align: right; min-width: 250px;">${actionsHtml}</td>
+                            <td style="white-space: nowrap;">${email}</td>
+                            <td style="white-space: nowrap;"><span class="role-badge" style="background:#f3f4f6; color:#374151; border-color:#d1d5db;">${roleStr}</span></td>
+                            <td style="text-align: right; min-width: 250px; white-space: nowrap;">${actionsHtml}</td>
                         `;
                         tbody.appendChild(tr);
                     });
+                    if (window.DtvPaginate) {
+                        window.DtvPaginate.paginateList({ container: tbody, pageSize: 5, stateKey: 'admin-users' });
+                    }
                 } else {
-                    const errorText = await response.text();
-                    document.getElementById('user-table-body').innerHTML = `<tr><td colspan="5" style="text-align:center; color:red;">Lỗi tải dữ liệu: ${errorText || response.statusText}</td></tr>`;
+                    const msg = (response.status === 401 || response.status === 403)
+                        ? 'Tài khoản hiện tại không đủ quyền token thực tế để xem danh sách nhân sự.'
+                        : `Không tải được danh sách (${response.status}).`;
+                    document.getElementById('user-table-body').innerHTML = `<tr><td colspan="5" style="text-align:center; color:#64748b;">${msg}</td></tr>`;
                 }
             } catch (err) {
                 console.error("Lỗi lấy danh sách user:", err);
@@ -1471,15 +1793,15 @@ document.addEventListener('DOMContentLoaded', async function () {
                         <div style="font-size: 12px; color: #64748b;">${s.email}</div>
                     </td>
                     <td>${roleBadge}</td>
-                    <td>
+                    <td style="white-space: nowrap;">
                         <strong>${s.totalConsulted}</strong> cuộc
                         <div style="font-size: 11.5px; color: #64748b;">${s.totalResolved} đã giải quyết</div>
                     </td>
-                    <td>
+                    <td style="white-space: nowrap;">
                         <span style="font-weight: 700; color: ${resolvePercent >= 80 ? '#16a34a' : '#d97706'};">${resolvePercent}%</span>
                     </td>
-                    <td>${starsDisplay}</td>
-                    <td>
+                    <td style="white-space: nowrap;">${starsDisplay}</td>
+                    <td style="white-space: nowrap;">
                         <strong style="color: ${s.satisfactionRate >= 80 ? '#16a34a' : (s.satisfactionRate >= 50 ? '#d97706' : '#dc2626')};">${s.satisfactionRate}%</strong>
                         ${s.disputeCount > 0 ? `<div style="font-size: 11px; color: #dc2626; font-weight: 600;">⚠️ ${s.disputeCount} khiếu nại</div>` : ''}
                     </td>
@@ -1589,19 +1911,19 @@ document.addEventListener('DOMContentLoaded', async function () {
 
                 return `
                 <tr>
-                    <td style="font-weight: 700; color: #0d9488; font-family: monospace;">#CHAT-${c.conversationId}</td>
+                    <td style="font-weight: 700; color: #0d9488; font-family: monospace; white-space: nowrap;">#CHAT-${c.conversationId}</td>
                     <td>
                         <strong>${c.customerName}</strong>
                         <div style="font-size: 11.5px; color: #64748b;">${c.customerEmail || '—'}</div>
                     </td>
-                    <td>
+                    <td style="white-space: nowrap;">
                         <strong style="color: #0f766e;"><img src="/images/icons/staff.png" class="app-icon-sm" alt=""> ${c.assignedStaffName || 'Chưa nhận'}</strong>
                     </td>
-                    <td><span style="font-size: 13px;">${stars}</span></td>
+                    <td style="white-space: nowrap;"><span style="font-size: 13px;">${stars}</span></td>
                     <td style="max-width: 260px;">${feedback}</td>
-                    <td style="font-size: 12px; color: #475569;">${c.resolvedBy || '—'}</td>
+                    <td style="font-size: 12px; color: #475569; white-space: nowrap;">${c.resolvedBy || '—'}</td>
                     <td style="font-size: 12px; color: #64748b; white-space: nowrap;">${c.resolvedAt || c.createdAt}</td>
-                    <td>${statusBadge}</td>
+                    <td style="white-space: nowrap;">${statusBadge}</td>
                     <td style="text-align: right; white-space: nowrap;">
                         <button class="btn btn-outline" style="font-size: 12px; padding: 4px 9px; color: #0d9488; border-color: #99f6e4;" onclick="window.showAuditDetailModal(${c.conversationId})" title="Xem trọn vẹn chi tiết biên bản tư vấn & chat">
                             <img src="/images/icons/preview-eye.png" class="app-icon-sm" alt=""> Chi tiết
@@ -2097,6 +2419,7 @@ window.filterAdminBookings = function() {
 
     if (filtered.length === 0) {
         tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#6b7280; padding:20px;">Không tìm thấy đơn nào phù hợp.</td></tr>';
+        if (window.DtvPaginate) window.DtvPaginate.paginateList({ container: tbody, pageSize: 5, stateKey: 'admin-bookings', resetPage: true });
         return;
     }
 
@@ -2174,9 +2497,10 @@ window.filterAdminBookings = function() {
         const tr = document.createElement('tr');
         if (hasDeparted) tr.style.backgroundColor = '#fafafa';
         
+        const cleanNote = (b.note || '').replace(/\s*\|?\s*\[Ví Đặt Chỗ:[^\]]*\]/gi, '').trim();
         const opc = hasDeparted ? 'opacity: 0.6;' : '';
         tr.innerHTML = `
-            <td style="font-weight: 500;">
+            <td style="font-weight: 500; white-space: nowrap;">
                 <div style="${opc}">
                     ${b.bookingCode}
                     <button onclick="copyToClipboard('${b.bookingCode}')" style="background:none; border:none; cursor:pointer; padding:0 5px;" title="Sao chép"><img src="/images/icons/clipboard.png" class="app-icon" alt="📋"></button>
@@ -2187,7 +2511,7 @@ window.filterAdminBookings = function() {
                 <div style="${opc}">
                     ${b.contactName}<br>
                     <small class="text-muted">${b.contactPhone}</small>
-                    ${b.note ? `
+                    ${cleanNote ? `
                     <div onclick="window.showNotePopup('${b.bookingCode}')" style="cursor: pointer; margin-top: 12px; padding: 12px; background: ${hasDeparted ? '#f8fafc' : '#fff1f2'}; border: 1px solid ${hasDeparted ? '#e2e8f0' : '#fecdd3'}; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); min-width: 200px; transition: transform 0.2s;" onmouseover="this.style.transform='translateY(-1px)'" onmouseout="this.style.transform='translateY(0)'">
                         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
                             <div style="display: flex; align-items: center; gap: 6px;">
@@ -2196,7 +2520,7 @@ window.filterAdminBookings = function() {
                             </div>
                             <span style="font-size: 10px; color: ${hasDeparted ? '#94a3b8' : '#fda4af'}; font-weight: 600;">Chi tiết <img src="/images/icons/arrow-up-right.png" class="app-icon-sm" alt="↗"></span>
                         </div>
-                        <div style="color: ${hasDeparted ? '#64748b' : '#881337'}; font-size: 13px; font-weight: 500; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; white-space: pre-wrap;">${b.note.replace(/</g, '&lt;')}</div>
+                        <div style="color: ${hasDeparted ? '#64748b' : '#881337'}; font-size: 13px; font-weight: 500; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; white-space: pre-wrap;">${cleanNote.replace(/</g, '&lt;')}</div>
                     </div>` : ''}
                 </div>
             </td>
@@ -2208,13 +2532,16 @@ window.filterAdminBookings = function() {
                     <small class="text-muted">Ngày đi: ${b.departureDate ? new Date(b.departureDate).toLocaleDateString('vi-VN') : ''}</small>
                 </div>
             </td>
-            <td style="font-weight: 600; color: #ef4444;"><div style="${opc}">${formatPrice(b.totalPrice)}</div></td>
+            <td style="font-weight: 600; color: #ef4444; white-space: nowrap;"><div style="${opc}">${formatPrice(b.totalPrice)}</div></td>
             <td style="white-space: nowrap;"><div style="${opc}">${methodBadge}</div></td>
             <td style="white-space: nowrap;"><div style="${opc}">${statusHtml}</div></td>
             <td style="text-align: right; white-space: nowrap;">${actionsHtml}</td>
         `;
         tbody.appendChild(tr);
     });
+    if (window.DtvPaginate) {
+        window.DtvPaginate.paginateList({ container: tbody, pageSize: 5, stateKey: 'admin-bookings' });
+    }
 };
 
 
@@ -2223,20 +2550,15 @@ window.filterAdminBookings = function() {
 window.showNotePopup = function(bookingCode) {
     if (!window.adminGroupedBookings) return;
     const b = window.adminGroupedBookings[bookingCode];
-    if (b && b.note && window.Popup && window.Popup.info) {
-        let hasDeparted = false;
-        if (b.departureDate) {
-            let depDate = new Date(b.departureDate);
-            depDate.setHours(0,0,0,0);
-            let today = new Date();
-            today.setHours(0,0,0,0);
-            if (depDate < today) hasDeparted = true;
-        }
+    const cleanNote = (b && b.note ? b.note : '').replace(/\s*\|?\s*\[Ví Đặt Chỗ:[^\]]*\]/gi, '').trim();
+    if (b && cleanNote && window.Popup && window.Popup.info) {
+        const safeCustomer = (b.contactName || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const safeNote = cleanNote.replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
         let html = `
             <div style="font-size: 14px; line-height: 1.6; color: #334155;">
-                <div style="color: #0f172a; font-weight: 500; margin-bottom: 8px;">Khách hàng: <span style="color: #3b82f6;">${b.contactName}</span></div>
-                <div style="padding: 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; color: #0f172a; white-space: pre-wrap;">${b.note.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+                <div style="color: #0f172a; font-weight: 600; margin-bottom: 10px;">Khách hàng: <span style="color: #0284c7;">${safeCustomer}</span></div>
+                <div style="padding: 14px 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; color: #0f172a; white-space: pre-wrap; word-break: break-word;">${safeNote}</div>
             </div>
         `;
         window.Popup.info('<img src="/images/icons/push-pin.png" class="app-icon" alt=""> Yêu cầu đặc biệt: ' + bookingCode, html);

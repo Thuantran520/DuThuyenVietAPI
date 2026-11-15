@@ -2,6 +2,7 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace DuThuyenVietAPI.Models;
 
@@ -26,4 +27,7 @@ public partial class Promotion
     public int UsedCount { get; set; } = 0;
 
     public virtual ICollection<Booking> Bookings { get; set; } = new List<Booking>();
+
+    [JsonIgnore]
+    public virtual ICollection<PopupAd> PopupAds { get; set; } = new List<PopupAd>();
 }

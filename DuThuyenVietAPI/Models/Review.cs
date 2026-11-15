@@ -2,6 +2,7 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace DuThuyenVietAPI.Models;
 
@@ -28,4 +29,10 @@ public partial class Review
     public virtual Booking Booking { get; set; }
 
     public virtual Cruise Cruise { get; set; }
+
+    [JsonIgnore]
+    public virtual ApplicationUser User { get; set; }
+
+    [JsonIgnore]
+    public virtual ApplicationUser StaffReplyUser { get; set; }
 }

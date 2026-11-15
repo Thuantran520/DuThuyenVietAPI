@@ -109,6 +109,9 @@ a:hover { color: var(--primary-hover); }
     display: flex;
     justify-content: space-between;
     align-items: center;
+    max-width: 100%;
+    padding: 0 36px;
+    gap: 24px;
 }
 .logo {
     font-family: 'Playfair Display', serif;
@@ -461,6 +464,67 @@ button .app-icon,
 .modal-btn .app-icon {
     margin-right: 6px;
     vertical-align: -0.2em;
+}
+
+/* Căn tâm tuyệt đối cho mọi nút đóng & nút chỉ chứa icon */
+.modal-close-icon,
+.lightbox-close,
+.btn-close-modal,
+#dtv-greeting-close,
+#btnCloseChat,
+#btnCloseModal,
+#btnAdminClosePreview,
+#btnCloseSysIconModal,
+#btnCloseNewsletterModal,
+#btnCloseAdModal,
+#btnCloseAdFloat {
+    padding: 0 !important;
+    margin: 0 !important;
+    line-height: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    box-sizing: border-box !important;
+}
+
+.modal-close-icon img,
+.modal-close-icon .app-icon,
+.modal-close-icon .app-icon-sm,
+.lightbox-close img,
+.lightbox-close .app-icon,
+.lightbox-close .app-icon-sm,
+.btn-close-modal img,
+.btn-close-modal .app-icon,
+#dtv-greeting-close img,
+#dtv-greeting-close svg,
+#btnCloseChat img,
+#btnCloseChat svg,
+#btnSendMsg img,
+#btnSendMsg svg,
+[id*="Close"] img,
+[id*="Close"] svg,
+[id*="close"] img,
+[id*="close"] svg,
+[class*="close"] img,
+[class*="close"] svg,
+button[title*="Đóng"] img,
+button[title*="Đóng"] .app-icon,
+button[title*="Đóng"] .app-icon-sm,
+button[title*="Xóa lọc"] img,
+button[title*="Xóa lọc"] .app-icon-sm,
+button[title*="Sao chép"] img,
+button[title*="Sao chép"] .app-icon,
+button[onclick*="removeGalleryImage"] img,
+button[onclick*="removeGalleryImage"] .app-icon-sm,
+button[onclick*="clearDateFilters"] img,
+button[onclick*="clearDateFilters"] .app-icon-sm,
+.icon-only-btn img,
+.icon-only-btn .app-icon,
+.icon-only-btn .app-icon-sm {
+    margin: 0 !important;
+    margin-right: 0 !important;
+    vertical-align: middle !important;
+    display: block !important;
 }
 
 .modal-title .app-icon {

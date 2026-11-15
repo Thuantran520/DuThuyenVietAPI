@@ -35,21 +35,28 @@ async function loadDestinations(selectId) {
     }
 }
 
+function renderCssLoadingState(message, padding = '30px 0') {
+    if (!document.getElementById('dtv-spin-style')) {
+        const st = document.createElement('style');
+        st.id = 'dtv-spin-style';
+        st.textContent = '@keyframes dtvSpin{to{transform:rotate(360deg);}}';
+        document.head.appendChild(st);
+    }
+    return `
+        <div style="grid-column: 1/-1; text-align: center; padding: ${padding};">
+            <div style="width: 38px; height: 38px; margin: 0 auto 12px; border: 3px solid #ccfbf1; border-top-color: #0d9488; border-radius: 50%; animation: dtvSpin 0.75s linear infinite;"></div>
+            <div style="font-size: 15px; font-weight: 600; color: #0d9488;">${message}</div>
+        </div>
+    `;
+}
+
 window.loadHomeCruises = async function(page = 1) {
     try {
         const container = document.getElementById('topCruisesList');
         const paginationContainer = document.getElementById('homePagination');
         if (!container) return;
 
-        container.innerHTML = `
-            <div style="grid-column: 1/-1; text-align: center; padding: 30px 0;">
-                <div id="lottie-home-loading" style="width: 240px; height: 131px; margin: 0 auto 12px; border-radius: 16px; overflow: hidden; box-shadow: 0 6px 18px rgba(13,148,136,0.08);"></div>
-                <div style="font-size: 15px; font-weight: 600; color: #0d9488;">Đang tải danh sách du thuyền...</div>
-            </div>
-        `;
-        if (window.LottieEffects) {
-            window.LottieEffects.play('lottie-home-loading', 'searching-cruise');
-        }
+        container.innerHTML = renderCssLoadingState('Đang tải danh sách du thuyền...');
         
         const response = await fetch(`${API_URL}/Cruises?page=${page}&pageSize=6`);
         const data = await response.json();
@@ -60,7 +67,7 @@ window.loadHomeCruises = async function(page = 1) {
             return;
         }
 
-        container.innerHTML = data.data.map(cruise => renderCruiseCard(cruise)).join('');
+        container.innerHTML = data.data.map((cruise, idx) => renderCruiseCard(cruise, idx)).join('');
         
         if(paginationContainer) {
             let paginationHtml = '';
@@ -124,15 +131,7 @@ window.performSearch = async function(page = 1) {
     const paginationContainer = document.getElementById('pagination');
     
     try {
-        container.innerHTML = `
-            <div style="grid-column: 1/-1; text-align: center; padding: 40px 0;">
-                <div id="lottie-searching" style="width: 260px; height: 142px; margin: 0 auto 12px; border-radius: 16px; overflow: hidden; box-shadow: 0 6px 18px rgba(13,148,136,0.08);"></div>
-                <div style="font-size: 16px; font-weight: 600; color: #0d9488;">Đang tìm kiếm hải trình du thuyền...</div>
-            </div>
-        `;
-        if (window.LottieEffects) {
-            window.LottieEffects.play('lottie-searching', 'searching-cruise');
-        }
+        container.innerHTML = renderCssLoadingState('Đang tìm kiếm hải trình du thuyền...', '40px 0');
         const urlParams = new URLSearchParams(window.location.search);
         let url = `${API_URL}/Cruises?page=${page}&pageSize=9`;
         
@@ -150,7 +149,7 @@ window.performSearch = async function(page = 1) {
             return;
         }
 
-        container.innerHTML = data.data.map(cruise => renderCruiseCard(cruise)).join('');
+        container.innerHTML = data.data.map((cruise, idx) => renderCruiseCard(cruise, idx)).join('');
         
         let paginationHtml = '';
         for (let i = 1; i <= data.totalPages; i++) {
@@ -185,6 +184,25 @@ async function loadCruiseDetail() {
         if (!response.ok) throw new Error('Not found');
         const cruise = await response.json();
         
+        if (typeof window.applySeoMetadata === 'function' && cruise.seo) {
+            const minPrice = (cruise.cabins && cruise.cabins.length > 0)
+                ? Math.min(...cruise.cabins.map(c => c.basePrice))
+                : 0;
+            window.applySeoMetadata({
+                title: cruise.seo.metaTitle,
+                description: cruise.seo.metaDescription,
+                keywords: cruise.seo.metaKeywords,
+                canonicalUrl: cruise.seo.canonicalUrl,
+                image: cruise.seo.ogImageUrl || cruise.thumbnailUrl,
+                ogType: 'product',
+                schemaType: 'Product',
+                schemaName: cruise.name,
+                ratingValue: cruise.averageRating,
+                reviewCount: cruise.reviewCount,
+                price: minPrice
+            });
+        }
+
         window.cruiseSchedules = cruise.schedules || [];
 
         let cabinsHtml = '';
@@ -192,10 +210,16 @@ async function loadCruiseDetail() {
             window.selectedCabins = {};
             window.cabinData = {};
             cabinsHtml = cruise.cabins.map(cabin => {
-                window.cabinData[cabin.cabinTypeId] = { price: cabin.basePrice, totalRooms: cabin.totalRooms || 10 };
+                window.cabinData[cabin.cabinTypeId] = {
+                    name: cabin.name || ('Hạng Cabin #' + cabin.cabinTypeId),
+                    price: cabin.basePrice,
+                    totalRooms: cabin.totalRooms || 10,
+                    maxOccupancy: cabin.maxOccupancy || 2,
+                    imageUrl: cabin.imageUrl || '/images/default-cabin.jpg'
+                };
                 return `
                 <div class="cabin-card luxury-card mb-4" style="display: flex; gap: 20px; padding: 20px;">
-                    <img src="${cabin.imageUrl || '/images/default-cabin.jpg'}" alt="${cabin.name}" class="cabin-img" style="width: 250px; height: 180px; object-fit: cover; border-radius: 12px; box-shadow: var(--shadow);">
+                    <img src="${cabin.imageUrl || '/images/default-cabin.jpg'}" alt="${cabin.name}" class="cabin-img" loading="lazy" decoding="async" style="width: 250px; height: 180px; object-fit: cover; border-radius: 12px; box-shadow: var(--shadow);">
                     <div class="cabin-info" style="flex: 1; display: flex; flex-direction: column; justify-content: space-between;">
                         <div>
                             <h4 style="font-size: 1.3rem; margin-bottom: 10px;">${cabin.name}</h4>
@@ -218,11 +242,14 @@ async function loadCruiseDetail() {
             cabinsHtml = '<p>Không có phòng nào.</p>';
         }
 
+        window.currentCruiseDetail = cruise;
+        window.cruiseSchedulesMap = {};
         let schedulesHtml = '';
         if (cruise.schedules && cruise.schedules.length > 0) {
             schedulesHtml = cruise.schedules.map(s => {
                 const depStr = new Date(s.departureDate).toLocaleDateString('vi-VN');
                 const retStr = s.returnDate ? new Date(s.returnDate).toLocaleDateString('vi-VN') : null;
+                window.cruiseSchedulesMap[s.scheduleId] = depStr + (retStr ? ' → ' + retStr : '') + ' (' + (s.durationLabel || '2N1Đ') + ')';
                 return `
                 <div class="schedule-item" id="schedule-box-${s.scheduleId}" style="position: relative; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); border: 1px solid #e2e8f0; border-radius: 16px; cursor: pointer; padding: 20px; display: flex; flex-direction: column; align-items: flex-start; text-align: left; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.02);" onclick="window.selectSchedule(${s.scheduleId})">
                     <div style="position: absolute; top: 0; left: 0; right: 0; height: 6px; border-top-left-radius: 16px; border-top-right-radius: 16px; background: linear-gradient(90deg, var(--primary), #34d399); opacity: 0; transition: opacity 0.3s;" class="schedule-highlight"></div>
@@ -258,16 +285,24 @@ async function loadCruiseDetail() {
         const imagesJson = JSON.stringify(cruise.images || [heroImage]).replace(/"/g, '&quot;');
         let galleryButton = `<button class="btn-secondary" style="position: absolute; bottom: 20px; right: 20px; background: white; color: black; border-radius: 8px; font-weight: 600; box-shadow: var(--shadow);" onclick="window.Popup.gallery('Thư viện ảnh', JSON.parse('${imagesJson}'))"><i class="icon-camera"></i> Xem tất cả ảnh</button>`;
 
+        const canonicalRel = (cruise.seo && cruise.seo.canonicalUrl) ? cruise.seo.canonicalUrl : (window.location.pathname + window.location.search);
+        const shareUrl = (canonicalRel.startsWith('http') ? canonicalRel : (window.location.origin + canonicalRel));
+
         container.innerHTML = `
             <div class="cruise-detail-header mb-4 text-center">
                 <h1 class="cruise-title" style="font-size: 3rem; font-family: var(--font-heading); color: var(--text-dark); margin-bottom: 15px;">${cruise.name}</h1>
-                <div class="cruise-meta d-flex justify-content-center align-items-center" style="font-size: 1.1rem; gap: 20px; color: #555;">
+                <div class="cruise-meta d-flex justify-content-center align-items-center" style="font-size: 1.1rem; gap: 20px; color: #555; flex-wrap: wrap;">
                     <span class="rating"><img src="/images/icons/rating-star.png" class="app-icon" alt=""> <strong>${cruise.averageRating}</strong> (${cruise.reviewCount} đánh giá)</span>
                     <span>•</span>
                     <span class="destination"><img src="/images/Direction.svg" alt="Location" style="width: 20px; height: 20px; vertical-align: middle; margin-right: 4px;"> ${cruise.destinationName}</span>
                 </div>
                 <div class="cruise-itinerary mt-3" style="font-size: 1.15rem; color: var(--primary); font-weight: 500;">
                     <img src="/images/Direction.svg" alt="Direction" style="width: 24px; height: 24px; vertical-align: middle; margin-right: 6px;"> ${cruise.shortDescription || 'Chưa cập nhật hành trình'}
+                </div>
+                <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin-top:16px;">
+                    <a href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:6px; padding:8px 16px; border-radius:999px; background:#1877f2; color:#fff; font-size:13.5px; font-weight:700; text-decoration:none;">Chia sẻ Facebook</a>
+                    <a href="https://zalo.me/share?url=${encodeURIComponent(shareUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:6px; padding:8px 16px; border-radius:999px; background:#0068ff; color:#fff; font-size:13.5px; font-weight:700; text-decoration:none;">Chia sẻ Zalo</a>
+                    <button type="button" onclick="window.copySeoShareLink('${shareUrl.replace(/'/g, "\\'")}')" style="display:inline-flex; align-items:center; gap:6px; padding:8px 16px; border-radius:999px; border:1px solid #cbd5e1; background:#fff; color:#0f172a; font-size:13.5px; font-weight:600; cursor:pointer;">Sao chép link SEO</button>
                 </div>
             </div>
             
@@ -283,11 +318,29 @@ async function loadCruiseDetail() {
                         <p style="font-size: 1.1rem; line-height: 1.8; color: #444;">${cruise.description || cruise.shortDescription || 'Chưa có mô tả'}</p>
                     </div>
 
+                    ${(cruise.amenities && cruise.amenities.length > 0) ? `
+                    <div class="cruise-section mb-5">
+                        <h3 class="section-heading mb-4" style="font-size: 1.8rem;">Tiện Ích Nổi Bật</h3>
+                        <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:12px;">
+                            ${cruise.amenities.map(a => `
+                                <div style="display:flex; align-items:center; gap:10px; background:#f8fafc; border:1px solid #e2e8f0; padding:10px 14px; border-radius:10px; font-weight:500; color:#1e293b;">
+                                    ${a.iconClass && a.iconClass.includes('/') ? `<img src="${a.iconClass}" class="app-icon" alt="">` : '<img src="/images/icons/check.png" class="app-icon" alt="">'}
+                                    <span>${a.name}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>` : ''}
+
                     <div class="cruise-section mb-5">
                         <h3 class="section-heading mb-4" style="font-size: 1.8rem;">Các Loại Phòng</h3>
                         <div class="cabin-list">
                             ${cabinsHtml}
                         </div>
+                    </div>
+
+                    <div class="cruise-section mb-5">
+                        <h3 class="section-heading mb-4" style="font-size: 1.8rem;">Bản Đồ Tuyến Hải Trình &amp; Điểm Tham Quan</h3>
+                        <div id="cruiseInteractiveMap"></div>
                     </div>
 
                     <div class="cruise-section mb-5">
@@ -338,8 +391,11 @@ async function loadCruiseDetail() {
             </div>
         `;
 
-        // Load reviews và form sau khi HTML đã được render
+        // Load reviews, map và form sau khi HTML đã được render
         setTimeout(() => {
+            if (window.DtvMap && typeof window.DtvMap.render === 'function') {
+                window.DtvMap.render({ containerId: 'cruiseInteractiveMap', mode: 'cruise', cruise });
+            }
             window.loadCruiseReviews(id, 1);
             window.loadReviewForm(id);
         }, 100);
@@ -478,10 +534,12 @@ window.updateCabinCount = function(cabinId, delta) {
 window.updateTotalSelectedPrice = function() {
     let total = 0;
     let selectedCount = 0;
+    let totalMaxGuests = 0;
     for (const [id, count] of Object.entries(window.selectedCabins)) {
-        if (count > 0) {
+        if (count > 0 && window.cabinData && window.cabinData[id]) {
             total += window.cabinData[id].price * count;
             selectedCount += count;
+            totalMaxGuests += (Number(window.cabinData[id].maxOccupancy) || 2) * count;
         }
     }
     
@@ -489,16 +547,68 @@ window.updateTotalSelectedPrice = function() {
     if (selectedCount > 0) {
         summaryEl.style.display = 'block';
         summaryEl.innerHTML = `
-            <div style="display: flex; justify-content: space-between; align-items: center; padding: 20px; background: #fff; border-radius: 12px; border: 2px solid var(--primary); margin-top: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.15);">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 20px; background: #fff; border-radius: 12px; border: 2px solid var(--primary); margin-top: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.15);">
                 <div>
-                    <span style="font-size: 1.1rem; color: #555;">Đã chọn <strong>${selectedCount}</strong> phòng</span>
+                    <span style="font-size: 1.05rem; color: #555;">Đã chọn <strong>${selectedCount}</strong> phòng (Sức chứa tối đa: <strong>${totalMaxGuests} khách</strong>)</span>
                     <div style="font-size: 1.6rem; font-weight: 700; color: #ef4444;">Tổng: ${formatPrice(total)}</div>
                 </div>
-                <button class="btn-primary" style="font-size: 1.2rem; padding: 14px 30px; border-radius: 10px; font-weight: bold; text-transform: uppercase;" onclick="window.bookMultipleCabins()">Tiếp tục đặt phòng</button>
+                <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                    <button type="button" style="font-size: 1rem; padding: 14px 20px; border-radius: 10px; font-weight: 700; border: 2px solid #0d9488; background: #f0fdfa; color: #0f766e; cursor: pointer; display:inline-flex; align-items:center; gap:8px;" onclick="window.addCruiseCabinsToCart()"><img src="/images/icons/cruise-yacht.png" class="app-icon-sm" alt=""> + Lưu Vào Sổ Hải Trình</button>
+                    <button class="btn-primary" style="font-size: 1.1rem; padding: 14px 26px; border-radius: 10px; font-weight: bold; text-transform: uppercase;" onclick="window.bookMultipleCabins()">Tiếp tục đặt phòng</button>
+                </div>
             </div>
         `;
     } else {
         summaryEl.style.display = 'none';
+    }
+};
+
+window.copySeoShareLink = async function(url) {
+    try {
+        await navigator.clipboard.writeText(url);
+        if (window.Popup) window.Popup.show('Đã sao chép', 'Đã sao chép đường dẫn SEO: ' + url, 'success');
+        else alert('Đã sao chép: ' + url);
+    } catch {
+        prompt('Sao chép đường dẫn SEO:', url);
+    }
+};
+
+window.addCruiseCabinsToCart = function() {
+    if (!window.selectedScheduleId) {
+        if (window.Popup) window.Popup.show('Thông báo', 'Vui lòng chọn Lịch Khởi Hành ở bên phải trước khi thêm vào giỏ.', 'warning');
+        else alert('Vui lòng chọn Lịch Khởi Hành trước khi thêm vào giỏ.');
+        return;
+    }
+    const cruise = window.currentCruiseDetail;
+    const cabins = [];
+    for (const [id, count] of Object.entries(window.selectedCabins || {})) {
+        if (count > 0 && window.cabinData && window.cabinData[id]) {
+            cabins.push({
+                cabinTypeId: Number(id),
+                cabinName: window.cabinData[id].name || ('Hạng Cabin #' + id),
+                price: window.cabinData[id].price,
+                quantity: count,
+                maxOccupancy: Number(window.cabinData[id].maxOccupancy) || 2
+            });
+        }
+    }
+    if (!cabins.length || !window.DtvCart) return;
+
+    window.DtvCart.addCruiseCabins({
+        cruiseId: cruise ? cruise.cruiseId : 0,
+        scheduleId: window.selectedScheduleId,
+        name: cruise ? cruise.name : 'Du Thuyền Hạ Long',
+        departureLabel: (window.cruiseSchedulesMap && window.cruiseSchedulesMap[window.selectedScheduleId]) || 'Lịch khởi hành đã chọn',
+        thumbnailUrl: (cruise && cruise.images && cruise.images[0]) ? cruise.images[0] : '/images/default-cruise.jpg',
+        seoUrl: (cruise && cruise.seo && cruise.seo.canonicalUrl) ? cruise.seo.canonicalUrl : (window.location.pathname + window.location.search),
+        cabins,
+        numberOfGuests: cabins.reduce((s, c) => s + c.quantity * (Number(c.maxOccupancy) || 2), 0)
+    });
+
+    if (window.Popup) {
+        window.Popup.show('Đã lưu vào Sổ Hải Trình', 'Cabin du thuyền đã được thêm vào Sổ Hải Trình. Bấm "Sổ Hải Trình" trên thanh menu để so sánh hoặc thanh toán hợp nhất.', 'success');
+    } else {
+        window.location.href = '/cart.html';
     }
 };
 
@@ -528,10 +638,13 @@ window.bookMultipleCabins = function() {
     window.location.href = `/booking.html?cruiseId=${cruiseId}&scheduleId=${window.selectedScheduleId}&cabins=${selected.join(',')}`;
 };
 
-function renderCruiseCard(cruise) {
+function renderCruiseCard(cruise, index = 0) {
+    const imgAttrs = index < 3
+        ? 'loading="eager" fetchpriority="high" decoding="async"'
+        : 'loading="lazy" decoding="async"';
     return `
         <div class="cruise-card">
-            <img src="${cruise.thumbnailUrl || '/images/default-cruise.jpg'}" alt="${cruise.name}" class="cruise-img" onerror="this.src='/images/default-cruise.jpg'">
+            <img src="${cruise.thumbnailUrl || '/images/default-cruise.jpg'}" alt="${cruise.name}" class="cruise-img" ${imgAttrs} onerror="this.src='/images/default-cruise.jpg'">
             <div class="cruise-card-body">
                 <h3 class="cruise-title"><a href="/du-thuyen/${cruise.cruiseId}-${window.generateSlug(cruise.name)}">${cruise.name}</a></h3>
                 <div class="cruise-meta mb-3">

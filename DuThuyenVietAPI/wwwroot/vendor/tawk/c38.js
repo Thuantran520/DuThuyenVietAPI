@@ -1,0 +1,1 @@
+import{b as u,A as a,J as s,n}from"https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-main.js";function c(){const e=n(!0),o=u(),r=a();return s(()=>o.chatWindowState,t=>{t!=="min"&&(r.current==="/"||r.current==="kb-article")?e.value=!0:e.value=!1}),s(()=>r.current,t=>{t==="/"||t==="kb-article"?e.value=!0:e.value=!1}),{offVideo:e}}export{c as u};

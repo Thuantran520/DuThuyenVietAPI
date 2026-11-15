@@ -222,27 +222,27 @@ async function initHistoryPage() {
                             <p class="mb-1"><strong>Khách hàng:</strong> ${b.contactName} - ${b.contactPhone}</p>
                             <p class="mb-1"><strong>Phòng:</strong> ${roomsSummary}</p>
                             <p class="mb-1"><strong>Lịch trình:</strong> ${new Date(b.departureDate).toLocaleDateString('vi-VN')}${b.returnDate ? ` <img src="/images/icons/arrow-right.png" class="app-icon-sm" alt="➔"> ${new Date(b.returnDate).toLocaleDateString('vi-VN')}` : ''}</p>
-                            ${b.note ? `<p class="mb-1" style="color: #4b5563; font-style: italic; margin-top: 4px; border-top: 1px dashed #cbd5e1; padding-top: 4px;"><strong><img src="/images/icons/note-edit.png" class="app-icon" alt=""> Ghi chú:</strong> ${b.note}</p>` : ''}
+                            ${(() => { const cn = (b.note || '').replace(/\s*\|?\s*\[Ví Đặt Chỗ:[^\]]*\]/gi, '').trim(); return cn ? `<p class="mb-1" style="color: #4b5563; font-style: italic; margin-top: 4px; border-top: 1px dashed #cbd5e1; padding-top: 4px;"><strong><img src="/images/icons/note-edit.png" class="app-icon" alt=""> Ghi chú:</strong> ${cn.replace(/</g, '&lt;')}</p>` : ''; })()}
                         </div>
                         
                         ${isPending ? `<div class="pending-countdown" data-created="${b.createdAt}" style="color: #b91c1c; font-size: 0.85rem; font-weight: 600; margin-top: 10px;"><img src="/images/icons/alarm-clock.png" class="app-icon" alt=""> Đang tính thời gian...</div>` : ''}
                         
                         ${paymentInfo}
                         
-                        <p class="mt-3" style="font-size: 1.1rem;"><strong>Tổng tiền: <span class="text-danger">${formatPrice(b.totalPrice)}</span></strong></p>
+                        <p class="mt-3" style="font-size: 1.1rem;"><strong>Tổng tiền: <span class="text-danger" style="white-space: nowrap;">${formatPrice(b.totalPrice)}</span></strong></p>
                     </div>
                     <div class="text-right" style="text-align: right; min-width: 170px; margin-left: 20px; display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between;">
-                        <span class="status-badge status-${b.status}" style="display: inline-block;">${statusText}</span>
+                        <span class="status-badge status-${b.status}" style="display: inline-block; white-space: nowrap;">${statusText}</span>
                         <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 15px; align-items: flex-end;">
-                            ${isPending ? `<a href="/checkout.html?bookingCode=${b.bookingCode}" class="btn-action-sm btn-act-pay"><img src="/images/icons/credit-card.png" class="app-icon" alt=""> Thanh toán</a>` : ''}
+                            ${isPending ? `<a href="/checkout.html?bookingCode=${b.bookingCode}" class="btn-action-sm btn-act-pay" style="white-space: nowrap;"><img src="/images/icons/credit-card.png" class="app-icon" alt=""> Thanh toán</a>` : ''}
                             
                             ${canCancel ? `
-                                <button onclick="openCancelModal('${b.bookingCode}')" class="btn-action-sm btn-act-cancel"><img src="/images/icons/cancel-booking.png" class="app-icon" alt=""> Hủy vé</button>
+                                <button onclick="openCancelModal('${b.bookingCode}')" class="btn-action-sm btn-act-cancel" style="white-space: nowrap;"><img src="/images/icons/cancel-booking.png" class="app-icon" alt=""> Hủy vé</button>
                             ` : ''}
 
                             ${isAwaiting ? `
                                 <div style="text-align: right; margin-top: 4px;">
-                                    <span style="background: #e0e7ff; color: #4338ca; border: 1.5px solid #c7d2fe; padding: 5px 12px; border-radius: 20px; font-size: 12.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">
+                                    <span style="background: #e0e7ff; color: #4338ca; border: 1.5px solid #c7d2fe; padding: 5px 12px; border-radius: 20px; font-size: 12.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;">
                                         <img src="/images/icons/pending-hourglass.png" class="app-icon-sm" alt=""> Chờ đối soát
                                     </span>
                                     <div style="font-size: 11px; color: #64748b; margin-top: 4px; font-style: italic;">Vé sẽ sẵn sàng sau khi Admin duyệt</div>
@@ -251,7 +251,7 @@ async function initHistoryPage() {
 
                             ${isConfirmed ? `
                                 <button onclick="openTicketModal('${b.bookingCode}')" class="btn-action-sm btn-act-ticket"><img src="/images/icons/ticket.png" class="app-icon" alt=""> Xem vé</button>
-                                <button onclick="openReviewModalForCruise(${b.cruiseId}, '${(b.cruiseName||'Du thuyền').replace(/'/g, "\\'")}', '${b.bookingCode}')" class="btn-action-sm btn-act-review"><img src="/images/icons/rating-star.png" class="app-icon" alt=""> Đánh giá tour</button>
+                                ${b.cruiseId > 0 ? `<button onclick="openReviewModalForCruise(${b.cruiseId}, '${(b.cruiseName||'Du thuyền').replace(/'/g, "\\'")}', '${b.bookingCode}')" class="btn-action-sm btn-act-review"><img src="/images/icons/rating-star.png" class="app-icon" alt=""> Đánh giá tour</button>` : ''}
                                 <span class="text-success small" style="font-weight: 600; display: inline-flex; align-items: center; gap: 4px; margin-top: 4px;"><img src="/images/icons/check.png" class="app-icon-sm" alt="✓"> Đã xác nhận</span>
                             ` : ''}
 

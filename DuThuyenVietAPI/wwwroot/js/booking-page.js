@@ -109,6 +109,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         const cruise = window.cruiseDataCache;
 
         let totalAmount = 0;
+        let totalMaxGuests = 0;
+        let totalRoomsCount = 0;
         let summaryHtml = `
             <div class="mb-3">
                 <p class="mb-1 text-muted" style="font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px;">Du thuyền</p>
@@ -131,6 +133,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (singleCabinId && !cabinsParam && roomsInput) {
                     currentCount = parseInt(roomsInput.value) || 1;
                 }
+                const occ = Math.max(1, Number(cabin.maxOccupancy) || 2);
+                totalMaxGuests += occ * currentCount;
+                totalRoomsCount += currentCount;
                 const subTotal = cabin.basePrice * currentCount;
                 totalAmount += subTotal;
 
@@ -138,13 +143,32 @@ document.addEventListener('DOMContentLoaded', async () => {
                     <div style="display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 0.95rem;">
                         <div>
                             <span>${cabin.name}</span>
-                            <span class="text-muted" style="margin-left: 5px;">(x${currentCount})</span>
+                            <span class="text-muted" style="margin-left: 5px;">(x${currentCount} • Tối đa ${occ} khách/phòng)</span>
                         </div>
                         <strong>${formatPrice(subTotal)}</strong>
                     </div>
                 `;
             }
         });
+
+        totalMaxGuests = Math.max(1, totalMaxGuests);
+        const bGuestsEl = document.getElementById('b_guests');
+        const bGuestsLabel = document.getElementById('b_guests_label');
+        if (bGuestsLabel) {
+            bGuestsLabel.textContent = `Số lượng khách * (Tối đa ${totalMaxGuests} khách theo ${totalRoomsCount} phòng)`;
+        }
+        if (bGuestsEl) {
+            bGuestsEl.max = String(totalMaxGuests);
+            const curGuests = parseInt(bGuestsEl.value) || 1;
+            if (curGuests > totalMaxGuests) {
+                bGuestsEl.value = String(totalMaxGuests);
+                if (window.Popup) {
+                    window.Popup.show('Giới hạn sức chứa phòng', `Tổng ${totalRoomsCount} phòng bạn chọn có sức chứa tối đa ${totalMaxGuests} khách.`, 'warning');
+                }
+            } else if (curGuests < 1) {
+                bGuestsEl.value = '1';
+            }
+        }
 
         // TÍNH TOÁN GIẢM GIÁ (CHỈ TÍNH KHI MÃ THỰC SỰ HỢP LỆ)
         let discountAmount = 0;
@@ -199,6 +223,28 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (bRooms) bRooms.addEventListener('input', updateSummary);
         const bGuests = document.getElementById('b_guests');
         if (bGuests) bGuests.addEventListener('input', updateSummary);
+
+        // Load active promotions strip for 1-click apply
+        const voucherStrip = document.getElementById('bookingVoucherStrip');
+        if (voucherStrip) {
+            fetch(`${API_URL}/Promotions/Active`)
+                .then(r => r.ok ? r.json() : [])
+                .then(list => {
+                    if (!Array.isArray(list) || !list.length) return;
+                    voucherStrip.innerHTML = list.slice(0, 5).map(p => `
+                        <button type="button" class="booking-voucher-chip" data-code="${p.code}" style="flex-shrink:0; border:1.5px dashed #0d9488; background:#f0fdfa; color:#0f766e; border-radius:8px; padding:4px 9px; font-size:11.5px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
+                            <img src="/images/icons/voucher.png" style="width:14px;height:14px;object-fit:contain;" alt=""> ${p.code} (-${p.discountPercent}%)
+                        </button>
+                    `).join('');
+                    voucherStrip.querySelectorAll('.booking-voucher-chip').forEach(chip => {
+                        chip.addEventListener('click', () => {
+                            const inp = document.getElementById('promoCodeInput');
+                            if (inp) inp.value = chip.getAttribute('data-code') || '';
+                            document.getElementById('btnApplyPromo')?.click();
+                        });
+                    });
+                }).catch(() => {});
+        }
 
     } catch (e) {
         const summaryContainer = document.getElementById('bookingSummary');

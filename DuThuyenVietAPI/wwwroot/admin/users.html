@@ -5,10 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Quản lý Nhân Sự & Phân Quyền - Du Thuyền Việt</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/css/admin.css">
+    <link rel="stylesheet" href="/css/admin.css?v=2">
     <link rel="stylesheet" href="/css/layout.css">
     <link rel="stylesheet" href="/css/popup.css">
     <script>
+        // @ts-nocheck
         (function() {
             try {
                 const t = localStorage.getItem('auth_token');
@@ -25,7 +26,7 @@
                 }
                 const r = p['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] || p['role'] || '';
                 const roles = Array.isArray(r) ? r : [r.toString()];
-                const isAdmin = roles.some(x => ['admin', 'manager', 'accountant', 'staff'].includes(x.toLowerCase()));
+                const isAdmin = roles.some(x => ['admin', 'manager', 'accountant', 'merchandiser', 'it', 'staff'].includes(x.toLowerCase()));
                 if (!isAdmin) {
                     window.location.replace('/profile.html');
                 }
@@ -201,7 +202,7 @@
 
     <script src="/js/popup.js"></script>
     <script src="/js/main.js"></script>
-    <script src="/js/auth.js"></script>
-    <script src="/js/navigation.js"></script>
+    <script src="/js/auth.js?v=27"></script>
+    <script src="/js/navigation.js?v=26"></script>
 </body>
 </html>

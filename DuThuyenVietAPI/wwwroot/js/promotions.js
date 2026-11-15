@@ -130,6 +130,9 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
             `;
         }).join('');
+        if (window.DtvPaginate) {
+            window.DtvPaginate.paginateList({ container: grid, pageSize: 5, stateKey: 'admin-promotions' });
+        }
     };
 
     // UI Interactions

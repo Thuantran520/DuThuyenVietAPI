@@ -25,7 +25,7 @@ public class UploadController : ControllerBase
     }
 
     [HttpPost("image")]
-    [Authorize(Roles = "Admin,Manager,Staff")]
+    [Authorize(Roles = "Admin,Manager,Merchandiser,Staff")]
     public async Task<IActionResult> UploadImage(IFormFile file)
     {
         if (file == null || file.Length == 0)

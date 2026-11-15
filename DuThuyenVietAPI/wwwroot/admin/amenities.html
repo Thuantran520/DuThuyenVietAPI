@@ -3,11 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Quản lý Tiện ích - Admin Du Thuyền Việt</title>
+    <title>Quản lý Tiện ích &amp; Bộ Icon Hệ Thống - Admin Du Thuyền Việt</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/css/main.css">
-    <link rel="stylesheet" href="/css/layout.css">
+    <link rel="stylesheet" href="/css/main.css?v=3">
+    <link rel="stylesheet" href="/css/layout.css?v=3">
+    <link rel="stylesheet" href="/css/admin.css?v=3">
+    <link rel="stylesheet" href="/css/promotions.css?v=3">
+    <link rel="stylesheet" href="/css/popup.css?v=3">
     <script>
+        // @ts-nocheck
         (function() {
             try {
                 const t = localStorage.getItem('auth_token');
@@ -24,7 +28,7 @@
                 }
                 const r = p['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] || p['role'] || '';
                 const roles = Array.isArray(r) ? r : [r.toString()];
-                const isAdmin = roles.some(x => ['admin', 'manager', 'accountant', 'staff'].includes(x.toLowerCase()));
+                const isAdmin = roles.some(x => ['admin', 'manager', 'accountant', 'merchandiser', 'it', 'staff'].includes(x.toLowerCase()));
                 if (!isAdmin) {
                     window.location.replace('/profile.html');
                 }
@@ -37,20 +41,32 @@
     <style>
         .amenity-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-            gap: 20px;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 18px;
             margin-top: 24px;
+        }
+        @media (max-width: 992px) {
+            .amenity-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+        @media (max-width: 600px) {
+            .amenity-grid {
+                grid-template-columns: 1fr;
+            }
         }
         .amenity-card {
             background: #ffffff;
             border: 1px solid #e2e8f0;
             border-radius: 16px;
-            padding: 20px;
+            padding: 18px 20px;
             display: flex;
             align-items: center;
-            gap: 16px;
+            gap: 14px;
             box-shadow: 0 4px 12px rgba(0,0,0,0.03);
             transition: all 0.2s ease;
+            position: relative;
+            min-width: 0;
         }
         .amenity-card:hover {
             transform: translateY(-3px);
@@ -60,26 +76,87 @@
         .amenity-icon-box {
             width: 48px;
             height: 48px;
-            background: #f1f5f9;
+            background: #f0fdfa;
+            border: 1px solid #99f6e4;
             border-radius: 12px;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 1.5rem;
             flex-shrink: 0;
         }
-        .amenity-info {
-            flex: 1;
+        .amenity-icon-box img { width: 28px; height: 28px; object-fit: contain; }
+        .amenity-info { flex: 1; min-width: 0; }
+        .amenity-title { font-weight: 700; color: #0f172a; font-size: 0.96rem; line-height: 1.35; }
+        .amenity-code { font-size: 0.76rem; color: #64748b; font-family: monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; }
+        .btn-del-amenity-card {
+            border: 1px solid #fecaca;
+            background: #fef2f2;
+            color: #dc2626;
+            border-radius: 8px;
+            padding: 6px 12px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            flex-shrink: 0;
+            white-space: nowrap;
         }
-        .amenity-title {
-            font-weight: 600;
+        .btn-del-amenity-card:hover { background: #dc2626; color: #ffffff; }
+
+        /* Inline CSS bảo đảm Modal Thêm Tiện Ích luôn ẩn mặc định & chỉ hiện dạng popup */
+        .inline-modal-overlay {
+            display: none !important;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(3px);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .inline-modal-overlay.active {
+            display: flex !important;
+        }
+        .inline-modal {
+            background: #ffffff;
+            border-radius: 16px;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 24px 48px rgba(15, 23, 42, 0.2);
+            width: 100%;
+            max-width: 500px;
+            padding: 26px 28px;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        .modal-title {
+            font-size: 1.18rem;
+            font-weight: 800;
             color: #0f172a;
-            font-size: 1rem;
+            margin-bottom: 18px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
         }
-        .amenity-code {
-            font-size: 0.78rem;
-            color: #64748b;
-            font-family: monospace;
+        .form-group-modal { margin-bottom: 16px; }
+        .form-label { display: block; font-size: 13px; font-weight: 700; color: #334155; margin-bottom: 6px; }
+        .form-input {
+            width: 100%;
+            padding: 10px 14px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 10px;
+            font-size: 14px;
+            color: #0f172a;
+            background: #ffffff;
+            outline: none;
+        }
+        .form-input:focus { border-color: #0d9488; box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.12); }
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 20px;
+            padding-top: 16px;
+            border-top: 1px solid #e2e8f0;
         }
     </style>
 </head>
@@ -87,49 +164,59 @@
     <header class="main-header"></header>
 
     <div class="container py-5">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 24px;">
             <div>
-                <h1 style="font-size: 1.8rem; font-weight: 700; color: #0f172a;"><img src="/images/icons/swimming-pool.png" class="app-icon" alt=""> Quản Lý Tiện Ích Dịch Vụ</h1>
-                <p style="color: #64748b; font-size: 0.95rem;">Danh mục các tiện ích trang bị trên du thuyền (Bể bơi, Spa, Bar, Gym...)</p>
+                <h1 style="font-size: 1.8rem; font-weight: 700; color: #0f172a; margin:0 0 6px;"><img src="/images/icons/swimming-pool.png" class="app-icon" alt=""> Quản Lý Tiện Ích &amp; Bộ Icon Hệ Thống Web</h1>
+                <p style="color: #64748b; font-size: 0.92rem; margin:0;">Nhân viên chỉ được chọn từ Bộ Icon Hệ Thống Web (không dùng icon/emoji Windows). Hỗ trợ nạp thêm file <strong>.SVG</strong> / <strong>.PNG</strong> mới và xóa mục tiện ích.</p>
             </div>
-            <button class="btn btn-primary" onclick="openAddAmenityModal()"><img src="/images/icons/plus.png" class="app-icon" alt=""> Thêm Tiện Ích Mới</button>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <input type="file" id="directUploadIconFile" accept=".svg,.png,image/svg+xml,image/png" style="display:none;">
+                <button type="button" class="btn btn-outline" id="btnDirectUploadIcon" style="border-color:#0d9488; color:#0f766e; font-weight:700; display:inline-flex; align-items:center; gap:6px;"><img src="/images/icons/plus.png" class="app-icon" alt=""> Nạp Icon (.SVG / .PNG) Vào Hệ Thống</button>
+                <button type="button" class="btn btn-primary" onclick="openAddAmenityModal()"><img src="/images/icons/plus.png" class="app-icon" alt=""> Thêm Tiện Ích Mới</button>
+            </div>
         </div>
 
-        <div class="amenity-grid" id="amenities-container">
-            <!-- Render động từ API -->
-            <div class="amenity-card">
-                <div class="amenity-icon-box"><img src="/images/icons/swimming-pool.png" class="app-icon-lg" alt=""></div>
-                <div class="amenity-info">
-                    <div class="amenity-title">Hồ Bơi 4 Mùa</div>
-                    <div class="amenity-code">bi-pool</div>
-                </div>
-            </div>
-        </div>
+        <div class="amenity-grid" id="amenities-container"></div>
     </div>
 
-    <!-- MODAL THÊM TIỆN ÍCH -->
+    <!-- MODAL THÊM TIỆN ÍCH (CHỈ CHỌN ICON HỆ THỐNG WEB HOẶC UPLOAD SVG/PNG) -->
     <div class="inline-modal-overlay" id="amenity-modal">
-        <div class="inline-modal" style="max-width: 450px;">
+        <div class="inline-modal" style="max-width: 480px;">
             <div class="modal-title"><img src="/images/icons/plus.png" class="app-icon" alt=""> Thêm Tiện Ích Mới</div>
             <div class="form-group-modal" style="margin-bottom: 16px;">
-                <label class="form-label">Tên Tiện Ích</label>
-                <input type="text" id="amenity-name" class="form-input" placeholder="VD: Bể Bơi 4 Mùa, Spa, Phòng Gym...">
+                <label class="form-label">Tên Tiện Ích *</label>
+                <input type="text" id="amenity-name" class="form-input" placeholder="VD: Bể Bơi Vô Cực 4 Mùa, Spa Thảo Dược, Sân Golf Mini...">
             </div>
-            <div class="form-group-modal" style="margin-bottom: 24px;">
-                <label class="form-label">Icon / Biểu Tượng (Emoji hoặc Class)</label>
-                <input type="text" id="amenity-icon" class="form-input" placeholder="VD: /images/icons/swimming-pool.png hoặc bi-pool">
+            <div class="form-group-modal" style="margin-bottom: 22px;">
+                <label class="form-label">Biểu Tượng (Chỉ chọn từ Bộ Icon Hệ Thống Web .SVG / .PNG)</label>
+                <input type="hidden" id="amenity-icon" value="/images/icons/swimming-pool.png">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 14px; border:1.5px solid #cbd5e1; border-radius:10px; background:#f8fafc;">
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <img id="amenity-icon-preview" src="/images/icons/swimming-pool.png" alt="Icon" style="width:32px; height:32px; object-fit:contain;">
+                        <div>
+                            <div style="font-size:13px; font-weight:700; color:#0f172a;">Icon Hệ Thống Đang Chọn</div>
+                            <code id="amenity-icon-path" style="font-size:11.5px; color:#0f766e;">/images/icons/swimming-pool.png</code>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-outline" id="btnPickSysIconModal" style="padding:7px 12px; font-size:12.5px; font-weight:700;">Chọn / Tải Icon ▾</button>
+                </div>
             </div>
             <div class="modal-actions">
-                <button class="btn btn-outline" onclick="document.getElementById('amenity-modal').classList.remove('active')">Hủy</button>
-                <button class="btn btn-primary" onclick="saveAmenity()"><img src="/images/icons/save.png" class="app-icon" alt=""> Lưu Tiện Ích</button>
+                <button type="button" class="btn btn-outline" onclick="document.getElementById('amenity-modal')?.classList.remove('active')">Hủy</button>
+                <button type="button" class="btn btn-primary" onclick="saveAmenity()"><img src="/images/icons/save.png" class="app-icon" alt=""> Lưu Tiện Ích</button>
             </div>
         </div>
     </div>
 
     <footer class="main-footer"></footer>
 
-    <script src="/js/navigation.js"></script>
+    <script src="/js/popup.js"></script>
+    <script src="/js/amenities-picker.js"></script>
+    <script src="/js/navigation.js?v=27"></script>
     <script>
+        // @ts-nocheck
+        const token = localStorage.getItem('auth_token');
+
         async function loadAmenities() {
             try {
                 const res = await fetch('/api/Amenities');
@@ -140,27 +227,45 @@
                     container.innerHTML = '<p style="color:#64748b;">Chưa có tiện ích nào.</p>';
                     return;
                 }
-                container.innerHTML = data.map(a => `
+                container.innerHTML = data.map(a => {
+                    const iconSrc = (a.iconClass && (a.iconClass.includes('/') || a.iconClass.includes('.')))
+                        ? a.iconClass
+                        : '/images/icons/special-offer.png';
+                    return `
                     <div class="amenity-card">
-                        <div class="amenity-icon-box">${a.iconClass ? (a.iconClass.includes('/') || a.iconClass.includes('.') ? `<img src="${a.iconClass}" class="app-icon-lg">` : a.iconClass) : '<img src="/images/icons/special-offer.png" class="app-icon-lg">'}</div>
+                        <div class="amenity-icon-box"><img src="${iconSrc}" alt="${a.name}" onerror="this.src='/images/icons/special-offer.png'"></div>
                         <div class="amenity-info">
                             <div class="amenity-title">${a.name}</div>
-                            <div class="amenity-code">ID: #${a.amenityId}</div>
+                            <div class="amenity-code">ID: #${a.amenityId} &bull; ${iconSrc.split('/').pop()}</div>
                         </div>
+                        <button type="button" class="btn-del-amenity-card" onclick="deleteAmenityById(${a.amenityId}, '${a.name.replace(/'/g, "\\'")}')">Xóa</button>
                     </div>
-                `).join('');
+                    `;
+                }).join('');
+                if (window.DtvPaginate) {
+                    window.DtvPaginate.paginateList({ container, pageSize: 6, stateKey: 'admin-amenities' });
+                }
             } catch(e) { console.error(e); }
         }
 
+        function setModalChosenIcon(url) {
+            document.getElementById('amenity-icon').value = url;
+            document.getElementById('amenity-icon-preview').src = url;
+            document.getElementById('amenity-icon-path').textContent = url;
+        }
+
         function openAddAmenityModal() {
+            document.getElementById('amenity-name').value = '';
             document.getElementById('amenity-modal').classList.add('active');
         }
 
         async function saveAmenity() {
-            const name = document.getElementById('amenity-name').value;
+            const name = document.getElementById('amenity-name').value.trim();
             const iconClass = document.getElementById('amenity-icon').value;
-            const token = localStorage.getItem('token');
-            if (!name) { alert('Vui lòng nhập tên tiện ích'); return; }
+            if (!name) {
+                if (window.Popup) Popup.show('Thiếu thông tin', 'Vui lòng nhập tên tiện ích.', 'warning');
+                return;
+            }
 
             const res = await fetch('/api/Amenities', {
                 method: 'POST',
@@ -172,16 +277,56 @@
             });
 
             if (res.ok) {
-                alert('Đã thêm tiện ích thành công!');
                 document.getElementById('amenity-modal').classList.remove('active');
-                loadAmenities();
+                await loadAmenities();
+                if (window.Popup) Popup.show('Thành công', `Đã thêm tiện ích "${name}".`, 'success');
             } else {
-                const err = await res.json();
-                alert('Lỗi: ' + (err.message || 'Không có quyền Admin/Staff'));
+                const err = await res.json().catch(() => ({}));
+                if (window.Popup) Popup.show('Lỗi', err.message || 'Không thể lưu tiện ích.', 'error');
             }
         }
 
-        document.addEventListener('DOMContentLoaded', loadAmenities);
+        async function deleteAmenityById(id, name) {
+            if (!confirm(`Bạn có chắc muốn xóa tiện ích "${name}" khỏi hệ thống?`)) return;
+            const res = await fetch(`/api/Amenities/${id}`, {
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok) {
+                await loadAmenities();
+                if (window.Popup) Popup.show('Đã xóa', data.message || `Đã xóa tiện ích "${name}".`, 'success');
+            } else {
+                if (window.Popup) Popup.show('Lỗi', data.message || 'Không thể xóa tiện ích.', 'error');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadAmenities();
+
+            document.getElementById('btnPickSysIconModal')?.addEventListener('click', () => {
+                if (window.DtvAmenities && typeof window.DtvAmenities.openSystemIconModal === 'function') {
+                    window.DtvAmenities.openSystemIconModal({
+                        currentIcon: document.getElementById('amenity-icon').value,
+                        token,
+                        onSelect: (url) => setModalChosenIcon(url)
+                    });
+                }
+            });
+
+            const directFile = document.getElementById('directUploadIconFile');
+            document.getElementById('btnDirectUploadIcon')?.addEventListener('click', () => directFile?.click());
+            directFile?.addEventListener('change', async () => {
+                const f = directFile.files && directFile.files[0];
+                if (!f || !window.DtvAmenities) return;
+                const url = await window.DtvAmenities.uploadIconFileToServer(f, token);
+                directFile.value = '';
+                if (url) {
+                    setModalChosenIcon(url);
+                    openAddAmenityModal();
+                }
+            });
+        });
     </script>
 </body>
 </html>

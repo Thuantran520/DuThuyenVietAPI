@@ -18,6 +18,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     let selectedMethod = 'VietQR';
+    const rawMethodParam = (urlParams.get('method') || '').toUpperCase();
+    if (rawMethodParam === 'VNPAY') selectedMethod = 'VNPAY';
+    else if (rawMethodParam === 'PAYPAL') selectedMethod = 'PayPal';
+    else if (rawMethodParam === 'CASH') selectedMethod = 'Cash';
+    let currentPayPlan = urlParams.get('plan') === 'deposit' ? 'deposit' : 'full';
     let firstBookingId = null;
     let isProcessingPayment = false;
     let paypalButtonsRendered = false;
@@ -51,18 +56,30 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
 
         const totalGroupPrice = groupItems.reduce((sum, b) => sum + b.totalPrice, 0);
+        const totalRoomsBooked = groupItems.reduce((sum, b) => sum + (Number(b.numberOfRooms) || 1), 0);
+        const totalGuestsBooked = Math.max(...groupItems.map(b => Number(b.numberOfGuests) || 2), 2);
+        if (firstBooking.note && firstBooking.note.includes('Đặt cọc 50%')) {
+            currentPayPlan = 'deposit';
+        }
+        const getPayableAmount = () => currentPayPlan === 'deposit' ? Math.round(totalGroupPrice * 0.5) : totalGroupPrice;
 
         document.getElementById('checkoutBookingCode').innerHTML = `Mã đơn: <strong style="color: #0d9488; font-family: monospace; font-size: 15px;">${bookingCode}</strong> · Ngày tạo: ${new Date(firstBooking.createdAt).toLocaleString('vi-VN')}`;
-        document.getElementById('checkoutTotal').innerText = formatPrice(totalGroupPrice);
+        document.getElementById('checkoutTotal').innerText = formatPrice(getPayableAmount());
 
-        // Fetch Cruise Image & Amenities if possible
+        // Fetch Cruise or Hotel Image if possible
         let cruiseThumb = '/images/icons/cruise-yacht.png';
         try {
-            if (firstBooking.cruiseId) {
+            if (firstBooking.bookingType === 'Hotel' && firstBooking.hotelId) {
+                const hotelRes = await fetch(`${API_URL}/Hotels/${firstBooking.hotelId}`);
+                if (hotelRes.ok) {
+                    const hotelData = await hotelRes.json();
+                    cruiseThumb = hotelData.thumbnailUrl || (hotelData.images && hotelData.images[0]) || cruiseThumb;
+                }
+            } else if (firstBooking.cruiseId) {
                 const cruiseRes = await fetch(`${API_URL}/Cruises/${firstBooking.cruiseId}`);
                 if (cruiseRes.ok) {
                     const cruiseData = await cruiseRes.json();
-                    if (cruiseData.mainImage) cruiseThumb = cruiseData.mainImage;
+                    cruiseThumb = cruiseData.thumbnailUrl || (cruiseData.images && cruiseData.images[0]) || cruiseData.mainImage || cruiseThumb;
                 }
             }
         } catch {}
@@ -83,9 +100,10 @@ document.addEventListener('DOMContentLoaded', async () => {
             </div>
         `).join('');
 
-        const noteHtml = firstBooking.note 
+        const cleanFirstNote = (firstBooking.note || '').replace(/\s*\|?\s*\[Ví Đặt Chỗ:[^\]]*\]/gi, '').trim();
+        const noteHtml = cleanFirstNote 
             ? `<div style="background: #fffbeb; border: 1px solid #fef3c7; border-radius: 8px; padding: 10px 14px; margin-top: 12px; font-size: 13.5px; color: #92400e;">
-                 <strong><img src="/images/icons/note-edit.png" class="app-icon-sm" alt=""> Ghi chú của khách:</strong> ${firstBooking.note}
+                 <strong><img src="/images/icons/note-edit.png" class="app-icon-sm" alt=""> Ghi chú của khách:</strong> ${cleanFirstNote.replace(/</g, '&lt;')}
                </div>` 
             : '';
 
@@ -104,7 +122,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 </div>
             </div>
 
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 14px; background: #ffffff; padding: 12px 16px; border-radius: 10px; border: 1px solid #e2e8f0;">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 14px; background: #ffffff; padding: 12px 16px; border-radius: 10px; border: 1px solid #e2e8f0;">
                 <div>
                     <span style="font-size: 12px; color: #64748b; text-transform: uppercase; font-weight: 600;">Hành khách đại diện:</span>
                     <div style="font-weight: 700; color: #0f172a; font-size: 14px; margin-top: 2px;">${firstBooking.contactName}</div>
@@ -112,6 +130,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                 <div>
                     <span style="font-size: 12px; color: #64748b; text-transform: uppercase; font-weight: 600;">Số điện thoại:</span>
                     <div style="font-weight: 700; color: #0f172a; font-size: 14px; margin-top: 2px;">${firstBooking.contactPhone}</div>
+                </div>
+                <div>
+                    <span style="font-size: 12px; color: #64748b; text-transform: uppercase; font-weight: 600;">Quy mô đoàn &amp; Phòng:</span>
+                    <div style="font-weight: 700; color: #0f766e; font-size: 14px; margin-top: 2px;"><img src="/images/icons/users.png" class="app-icon-sm" alt=""> ${totalGuestsBooked} khách • ${totalRoomsBooked} phòng</div>
                 </div>
             </div>
 
@@ -122,10 +144,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             <!-- Gói quyền lợi bao gồm -->
             <div style="margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px;">
-                <span style="background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; padding: 4px 10px; border-radius: 20px; font-weight: 600;">✓ Bao gồm bữa ăn hải sản</span>
-                <span style="background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; padding: 4px 10px; border-radius: 20px; font-weight: 600;">✓ Vé tham quan thắng cảnh vịnh</span>
-                <span style="background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; padding: 4px 10px; border-radius: 20px; font-weight: 600;">✓ Thuyền Kayak / Thuyền nan</span>
-                <span style="background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; padding: 4px 10px; border-radius: 20px; font-weight: 600;">✓ Bảo hiểm du lịch trọn tour</span>
+                <span style="background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; padding: 4px 10px; border-radius: 20px; font-weight: 600; display:inline-flex; align-items:center; gap:4px;"><img src="/images/icons/check.png" class="app-icon-sm" alt=""> Bao gồm bữa ăn hải sản</span>
+                <span style="background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; padding: 4px 10px; border-radius: 20px; font-weight: 600; display:inline-flex; align-items:center; gap:4px;"><img src="/images/icons/check.png" class="app-icon-sm" alt=""> Vé tham quan thắng cảnh vịnh</span>
+                <span style="background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; padding: 4px 10px; border-radius: 20px; font-weight: 600; display:inline-flex; align-items:center; gap:4px;"><img src="/images/icons/check.png" class="app-icon-sm" alt=""> Thuyền Kayak / Thuyền nan</span>
+                <span style="background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; padding: 4px 10px; border-radius: 20px; font-weight: 600; display:inline-flex; align-items:center; gap:4px;"><img src="/images/icons/check.png" class="app-icon-sm" alt=""> Bảo hiểm du lịch trọn tour</span>
             </div>
 
             ${noteHtml}
@@ -289,12 +311,38 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
 
         // Method instructions updater
+        function syncPlanUI() {
+            const payable = getPayableAmount();
+            const totalEl = document.getElementById('checkoutTotal');
+            const labelEl = document.getElementById('checkoutTotalLabel');
+            const subEl = document.getElementById('checkoutPlanSubtext');
+            const lblFull = document.getElementById('lblPlanFull');
+            const lblDep = document.getElementById('lblPlanDeposit');
+            if (totalEl) totalEl.innerText = formatPrice(payable);
+            if (currentPayPlan === 'deposit') {
+                if (labelEl) labelEl.innerText = 'Số tiền đặt cọc giữ chỗ đợt này (50%):';
+                if (subEl) subEl.innerText = `Tổng giá trị đơn: ${formatPrice(totalGroupPrice)} • Phần còn lại (${formatPrice(totalGroupPrice - payable)}) thanh toán khi nhận phòng`;
+                if (lblDep) { lblDep.style.border = '2px solid #0d9488'; lblDep.style.background = '#f0fdfa'; }
+                if (lblFull) { lblFull.style.border = '1.5px solid #cbd5e1'; lblFull.style.background = '#ffffff'; }
+            } else {
+                if (labelEl) labelEl.innerText = 'Số tiền thanh toán trọn gói (100%):';
+                if (subEl) subEl.innerText = 'Đã bao gồm thuế VAT, phí dịch vụ & bảo hiểm hành khách';
+                if (lblFull) { lblFull.style.border = '2px solid #0d9488'; lblFull.style.background = '#f0fdfa'; }
+                if (lblDep) { lblDep.style.border = '1.5px solid #cbd5e1'; lblDep.style.background = '#ffffff'; }
+            }
+            document.querySelectorAll('input[name="checkoutPayPlan"]').forEach(r => {
+                r.checked = (r.value === currentPayPlan);
+            });
+        }
+
         function updateInstructions() {
+            syncPlanUI();
             const instructions = document.getElementById('paymentInstructions');
             const btn = document.getElementById('btnPay');
             const ppWrapper = document.getElementById('paypalButtonWrapper');
             const bCode = bookingCode;
-            const bTotal = formatPrice(totalGroupPrice);
+            const payableNow = getPayableAmount();
+            const bTotal = formatPrice(payableNow);
 
             instructions.style.display = 'block';
 
@@ -306,8 +354,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const bankId = 'Techcombank';
                 const accountNo = '17118899999';
                 const accountName = encodeURIComponent('Du Thuyen Viet');
-                const amount = totalGroupPrice;
-                const description = encodeURIComponent(bCode);
+                const amount = payableNow;
+                const description = encodeURIComponent(bCode + (currentPayPlan === 'deposit' ? ' COC50' : ''));
                 const vietQrUrl = `https://img.vietqr.io/image/${bankId}-${accountNo}-compact.png?amount=${amount}&addInfo=${description}&accountName=${accountName}`;
 
                 instructions.innerHTML = `
@@ -386,6 +434,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         // Method selector event listener (Robust single binding)
         document.querySelectorAll('.payment-method').forEach(el => {
+            if (el.getAttribute('data-method') === selectedMethod) {
+                document.querySelectorAll('.payment-method').forEach(c => c.classList.remove('selected'));
+                el.classList.add('selected');
+            }
             el.addEventListener('click', (e) => {
                 const targetCard = e.currentTarget || e.target.closest('.payment-method');
                 if (!targetCard) return;
@@ -395,6 +447,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
                 selectedMethod = targetCard.getAttribute('data-method') || 'VietQR';
                 sessionStorage.setItem('active_payment_method_' + bookingCode, selectedMethod);
+                updateInstructions();
+            });
+        });
+
+        document.querySelectorAll('input[name="checkoutPayPlan"]').forEach(radio => {
+            radio.addEventListener('change', (e) => {
+                currentPayPlan = e.target.value === 'deposit' ? 'deposit' : 'full';
                 updateInstructions();
             });
         });

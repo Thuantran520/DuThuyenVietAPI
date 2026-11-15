@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Khách Sạn Vịnh Hạ Long 4-5 Sao Giá Tốt | Du Thuyền Việt</title>
+    <meta name="description" content="Đặt phòng khách sạn và resort 4-5 sao tại Bãi Cháy, Tuần Châu, Đảo Rều, Hòn Gai - Vịnh Hạ Long với giá ưu đãi nhất.">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/layout.css">
+    <style>
+        .hotel-filter-bar {
+            display: flex; flex-wrap: wrap; gap: 12px;
+            background: #ffffff; padding: 20px; border-radius: 16px;
+            border: 1px solid #e2e8f0; box-shadow: 0 4px 16px rgba(15,23,42,0.04);
+            margin-bottom: 30px;
+        }
+        .hotel-filter-bar input, .hotel-filter-bar select {
+            flex: 1; min-width: 170px; padding: 11px 14px; border: 1px solid #cbd5e1;
+            border-radius: 10px; font-size: 0.95rem; outline: none;
+        }
+        .hotel-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 24px;
+        }
+        .hotel-card {
+            background: #fff; border-radius: 16px; overflow: hidden; border: 1px solid #e2e8f0;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.05); transition: transform 0.2s, box-shadow 0.2s;
+            cursor: pointer; display: flex; flex-direction: column;
+        }
+        .hotel-card:hover { transform: translateY(-4px); box-shadow: 0 12px 28px rgba(13,148,136,0.12); }
+    </style>
+</head>
+<body>
+    <header class="main-header"></header>
+
+    <div class="breadcrumbs-container">
+        <div class="container">
+            <ul class="breadcrumbs">
+                <li><a href="/index.html">Trang chủ</a></li>
+                <li class="active">Khách Sạn Vịnh Hạ Long</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="container py-5">
+        <div style="text-align: center; max-width: 680px; margin: 0 auto 30px;">
+            <h1 style="font-family: 'Playfair Display', serif; font-size: 2.35rem; color: #0f172a; margin-bottom: 10px;">Khách Sạn &amp; Resort Vịnh Hạ Long</h1>
+            <p style="color: #64748b; font-size: 1.02rem;">Nghỉ dưỡng mặt đất cao cấp tại Bãi Cháy, Đảo Rều, Tuần Châu &amp; Hòn Gai — kết hợp hoàn hảo trước hoặc sau hải trình du thuyền.</p>
+        </div>
+
+        <div class="hotel-filter-bar">
+            <input type="text" id="hotelKeyword" placeholder="Tìm tên khách sạn, địa chỉ..." oninput="loadHotelsList()">
+            <select id="hotelDistrict" onchange="loadHotelsList()">
+                <option value="">Tất cả khu vực Hạ Long</option>
+                <option value="Bãi Cháy">Bãi Cháy</option>
+                <option value="Tuần Châu">Tuần Châu</option>
+                <option value="Đảo Rều">Đảo Rều</option>
+                <option value="Hòn Gai">Hòn Gai</option>
+            </select>
+            <select id="hotelStar" onchange="loadHotelsList()">
+                <option value="">Tất cả hạng sao</option>
+                <option value="5">5 Sao Sang Trọng</option>
+                <option value="4">4 Sao Cao Cấp</option>
+            </select>
+            <select id="hotelPrice" onchange="loadHotelsList()">
+                <option value="">Mọi mức giá</option>
+                <option value="0-2000000">Dưới 2.000.000 đ / đêm</option>
+                <option value="2000000-3500000">2.000.000 - 3.500.000 đ</option>
+                <option value="3500000">Trên 3.500.000 đ</option>
+            </select>
+        </div>
+
+        <div id="hotelsGrid" class="hotel-grid">
+            <p style="grid-column:1/-1; text-align:center; color:#64748b;">Đang tải danh sách khách sạn...</p>
+        </div>
+    </div>
+
+    <footer class="main-footer"></footer>
+    <script src="/js/seo.js"></script>
+    <script src="/js/navigation.js"></script>
+    <script>
+        // @ts-nocheck
+        async function loadHotelsList() {
+            const kw = document.getElementById('hotelKeyword').value.trim();
+            const dist = document.getElementById('hotelDistrict').value;
+            const star = document.getElementById('hotelStar').value;
+            const price = document.getElementById('hotelPrice').value;
+
+            const qs = new URLSearchParams();
+            if (kw) qs.set('keyword', kw);
+            if (dist) qs.set('district', dist);
+            if (star) qs.set('starRating', star);
+            if (price) qs.set('priceRange', price);
+
+            const grid = document.getElementById('hotelsGrid');
+            try {
+                const res = await fetch('/api/Hotels?' + qs.toString());
+                const result = await res.json();
+                const items = result.data || [];
+                if (items.length === 0) {
+                    grid.innerHTML = '<p style="grid-column:1/-1; text-align:center; padding:40px; color:#64748b;">Không tìm thấy khách sạn phù hợp với bộ lọc.</p>';
+                    return;
+                }
+                grid.innerHTML = items.map(h => `
+                    <div class="hotel-card" onclick="window.location.href='${h.canonicalUrl || '/hotel-detail.html?id=' + h.hotelId}'">
+                        <div style="position:relative;">
+                            <img src="${h.thumbnailUrl || '/images/hero-bg.jpg'}" onerror="this.src='/images/hero-bg.jpg'" style="width:100%; height:220px; object-fit:cover;">
+                            <span style="position:absolute; top:12px; left:12px; background:rgba(15,23,42,0.85); color:#fbbf24; padding:4px 10px; border-radius:20px; font-size:0.8rem; font-weight:700;">★ ${h.starRating} Sao</span>
+                            <span style="position:absolute; top:12px; right:12px; background:rgba(13,148,136,0.92); color:#fff; padding:4px 10px; border-radius:20px; font-size:0.78rem; font-weight:600;">${h.district || 'Hạ Long'}</span>
+                        </div>
+                        <div style="padding:20px; flex:1; display:flex; flex-direction:column; justify-content:space-between;">
+                            <div>
+                                <h3 style="margin:0 0 8px; font-size:1.18rem; color:#0f172a;">${h.name}</h3>
+                                <p style="font-size:0.85rem; color:#64748b; margin:0 0 10px;"><img src="/images/icons/location-pin.png" class="app-icon-sm" alt=""> ${h.address}</p>
+                                <p style="font-size:0.9rem; color:#475569; margin:0 0 14px; line-height:1.5;">${h.shortDescription || ''}</p>
+                            </div>
+                            <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid #f1f5f9; padding-top:14px;">
+                                <div>
+                                    <div style="font-size:0.75rem; color:#64748b;">Chỉ từ / đêm</div>
+                                    <div style="font-size:1.2rem; font-weight:700; color:var(--primary);">${Number(h.startingPrice || 0).toLocaleString('vi-VN')} đ</div>
+                                </div>
+                                <div style="text-align:right;">
+                                    <div style="font-weight:700; color:#f59e0b; font-size:0.95rem;">${h.averageRating || 0} ★</div>
+                                    <div style="font-size:0.78rem; color:#64748b;">${h.reviewCount || 0} đánh giá</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (e) {
+                grid.innerHTML = '<p style="grid-column:1/-1; text-align:center; color:#ef4444;">Lỗi tải dữ liệu khách sạn.</p>';
+            }
+        }
+        document.addEventListener('DOMContentLoaded', loadHotelsList);
+    </script>
+</body>
+</html>
+

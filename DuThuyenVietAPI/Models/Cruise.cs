@@ -2,12 +2,15 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace DuThuyenVietAPI.Models;
 
 public partial class Cruise
 {
     public int CruiseId { get; set; }
+
+    public int? ProductId { get; set; }
 
     public int DestinationId { get; set; }
 
@@ -48,6 +51,9 @@ public partial class Cruise
     public virtual ICollection<Review> Reviews { get; set; } = new List<Review>();
 
     public virtual ICollection<Schedule> Schedules { get; set; } = new List<Schedule>();
+
+    [JsonIgnore]
+    public virtual Product Product { get; set; }
 
     public virtual ICollection<Amenity> Amenities { get; set; } = new List<Amenity>();
 }

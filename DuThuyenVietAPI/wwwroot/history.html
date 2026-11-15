@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="/css/popup.css">
     <link rel="stylesheet" href="/css/history.css?v=3">
     <script>
+        // @ts-nocheck
         (function() {
             try {
                 const t = localStorage.getItem('auth_token');
@@ -155,6 +156,7 @@
     <script src="/js/navigation.js"></script>
 
     <script>
+        // @ts-nocheck
         function toggleOtherReasonInput() {
             const select = document.getElementById('cancelReasonSelect');
             const otherGroup = document.getElementById('otherReasonGroup');

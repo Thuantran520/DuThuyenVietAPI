@@ -41,7 +41,7 @@ public class SchedulesController : ControllerBase
         public string Status { get; set; } = "Available";
     }
 
-    [Authorize(Roles = "Admin,Manager,Staff")]
+    [Authorize(Roles = "Admin,Manager,Merchandiser,Staff")]
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] ScheduleDTO dto)
     {
@@ -59,7 +59,7 @@ public class SchedulesController : ControllerBase
         return Ok(new { schedule.ScheduleId, schedule.CruiseId, DepartureDate = schedule.DepartureDate.ToString("yyyy-MM-dd"), ReturnDate = schedule.ReturnDate.ToString("yyyy-MM-dd"), schedule.DurationLabel, schedule.Status });
     }
 
-    [Authorize(Roles = "Admin,Manager,Staff")]
+    [Authorize(Roles = "Admin,Manager,Merchandiser,Staff")]
     [HttpPut("{id}")]
     public async Task<IActionResult> Update(int id, [FromBody] ScheduleDTO dto)
     {
@@ -75,7 +75,7 @@ public class SchedulesController : ControllerBase
         return Ok(new { schedule.ScheduleId, schedule.CruiseId, DepartureDate = schedule.DepartureDate.ToString("yyyy-MM-dd"), ReturnDate = schedule.ReturnDate.ToString("yyyy-MM-dd"), schedule.DurationLabel, schedule.Status });
     }
 
-    [Authorize(Roles = "Admin,Manager,Staff")]
+    [Authorize(Roles = "Admin,Manager,Merchandiser,Staff")]
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(int id)
     {

@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT &amp; Quản Trị Hệ Thống, Database, SEO - Du Thuyền Việt</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/admin.css?v=2">
+    <link rel="stylesheet" href="/css/layout.css">
+    <link rel="stylesheet" href="/css/popup.css">
+    <style>
+        .it-header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; margin-bottom:24px; }
+        .it-kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:16px; margin-bottom:24px; }
+        .it-kpi-card { background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:18px; box-shadow:0 2px 10px rgba(0,0,0,0.03); }
+        .it-kpi-card .label { font-size:0.85rem; color:#64748b; font-weight:500; }
+        .it-kpi-card .val { font-size:1.65rem; font-weight:700; color:#0f172a; margin-top:6px; }
+        .it-tabs { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:20px; border-bottom:2px solid #e2e8f0; padding-bottom:12px; }
+        .it-tab { padding:10px 18px; border-radius:10px; border:1px solid #cbd5e1; background:#fff; cursor:pointer; font-weight:600; color:#475569; }
+        .it-tab.active { background:var(--primary); color:#fff; border-color:var(--primary); }
+        .it-panel { display:none; }
+        .it-panel.active { display:block; }
+        .it-grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-bottom:24px; }
+        @media (max-width:900px){ .it-grid-2 { grid-template-columns:1fr; } }
+        .pill-ok { background:#dcfce7; color:#15803d; padding:3px 9px; border-radius:999px; font-size:0.78rem; font-weight:600; white-space:nowrap !important; display:inline-flex; align-items:center; justify-content:center; width:max-content; }
+        .pill-warn { background:#fef3c7; color:#b45309; padding:3px 9px; border-radius:999px; font-size:0.78rem; font-weight:600; white-space:nowrap !important; display:inline-flex; align-items:center; justify-content:center; width:max-content; }
+        .badge-type { padding:3px 10px; border-radius:20px; font-size:0.78rem; font-weight:700; display:inline-flex; align-items:center; justify-content:center; white-space:nowrap !important; width:max-content; }
+        .badge-cruise { background:#e0f2fe; color:#0369a1; }
+        .badge-hotel { background:#fef3c7; color:#b45309; }
+        .seo-checklist { white-space:nowrap; }
+        .seo-checklist span { display:inline-block; white-space:nowrap !important; margin-right:6px; font-size:0.76rem; padding:2px 7px; border-radius:6px; }
+    </style>
+</head>
+<body>
+    <header class="main-header"></header>
+
+    <div class="breadcrumbs-container">
+        <div class="container">
+            <ul class="breadcrumbs">
+                <li><a href="/index.html">Trang chủ</a></li>
+                <li class="active">IT &amp; Hệ Thống SEO / Database</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="container py-5">
+        <div class="it-header">
+            <div>
+                <h1 style="font-size:1.8rem; color:#0f172a; margin:0 0 6px;">Trung Tâm Kỹ Thuật, Debug Nghiệp Vụ &amp; SEO (IT)</h1>
+                <p style="color:#64748b; margin:0;">Workspace chuyên sâu cho IT &amp; Quản trị — giám sát SQL Server, kiểm toán &amp; chỉnh sửa trực tiếp SEO/OpenGraph, kiểm thử API nghiệp vụ và phân quyền tài khoản.</p>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <a href="/admin/products-hub.html" class="btn btn-outline" style="text-decoration:none; border-color:#0d9488; color:#0f766e; font-weight:700;">Mở Sản Phẩm &amp; SEO Studio →</a>
+                <a href="/sitemap.xml" target="_blank" class="btn btn-outline" style="text-decoration:none;">/sitemap.xml</a>
+                <a href="/robots.txt" target="_blank" class="btn btn-outline" style="text-decoration:none;">/robots.txt</a>
+                <button class="btn btn-primary" onclick="runOptimizeSeo()" style="background:#0d9488; border-color:#0d9488; color:#ffffff; font-weight:700; display:inline-flex; align-items:center; gap:6px;"><img src="/images/icons/launch-rocket.png" style="width:16px;height:16px;object-fit:contain;" alt=""> Tối Ưu SEO Hàng Loạt</button>
+            </div>
+        </div>
+
+        <!-- KPI HỆ THỐNG -->
+        <div class="it-kpi-grid">
+            <div class="it-kpi-card">
+                <div class="label">Database Engine</div>
+                <div class="val" id="itDbName" style="font-size:1.25rem; color:#0d9488;">DuThuyenVietDB</div>
+                <div id="itDbStatus" style="font-size:0.8rem; color:#15803d; margin-top:4px;">Đang kiểm tra...</div>
+            </div>
+            <div class="it-kpi-card">
+                <div class="label">Khóa Ngoại (Foreign Keys)</div>
+                <div class="val" id="itFkCount">0</div>
+                <div style="font-size:0.8rem; color:#64748b;">Liên kết toàn vẹn dữ liệu</div>
+            </div>
+            <div class="it-kpi-card">
+                <div class="label">Chỉ Mục (Indexes) &amp; Views</div>
+                <div class="val" id="itIdxViewCount">0 / 0</div>
+                <div style="font-size:0.8rem; color:#64748b;">Tối ưu truy vấn &amp; báo cáo</div>
+            </div>
+            <div class="it-kpi-card">
+                <div class="label">Sản Phẩm Đạt Chuẩn SEO</div>
+                <div class="val" id="itSeoReady" style="color:#0369a1;">0 / 0</div>
+                <div id="itSeoMissingNote" style="font-size:0.8rem; color:#b45309;">0 mục thiếu metadata</div>
+            </div>
+        </div>
+
+        <div class="it-tabs">
+            <button class="it-tab active" onclick="switchItTab('it-db-panel')">1. Sức Khỏe Database &amp; Bảo Trì</button>
+            <button class="it-tab" onclick="switchItTab('it-seo-panel')">2. Kiểm Toán &amp; Chỉnh Sửa SEO</button>
+            <button class="it-tab" onclick="switchItTab('it-users-panel')">3. Phân Quyền &amp; Cấp Lại Mật Khẩu</button>
+            <button class="it-tab" onclick="switchItTab('it-debug-panel')">4. Debug API &amp; Nghiệp Vụ</button>
+        </div>
+
+        <!-- TAB 1: SỨC KHỎE DATABASE -->
+        <div id="it-db-panel" class="it-panel active">
+            <div class="it-grid-2">
+                <div class="card" style="padding:20px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+                        <h3 style="margin:0;">Số Lượng Bản Ghi Từng Bảng</h3>
+                        <button class="btn btn-outline" onclick="loadDatabaseHealth()">Làm Mới</button>
+                    </div>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Tên Bảng (SQL Table)</th>
+                                    <th style="text-align:right;">Số Dòng</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dbMetricsBody">
+                                <tr><td colspan="2" style="text-align:center;color:#64748b;">Đang tải...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="card" style="padding:20px;">
+                    <h3 style="margin:0 0 12px;">Tác Vụ Bảo Trì &amp; Đồng Bộ Hệ Thống</h3>
+                    <p style="color:#64748b; font-size:0.9rem; margin-bottom:18px;">Các thao tác kỹ thuật tác động trực tiếp lên Stored Procedure và bảng dữ liệu chuẩn hóa.</p>
+
+                    <div style="border:1px solid #e2e8f0; border-radius:12px; padding:16px; margin-bottom:14px;">
+                        <h4 style="margin:0 0 6px;">1. Đồng Bộ Điểm Đánh Giá (sp_SyncCruiseRatings)</h4>
+                        <p style="font-size:0.85rem; color:#64748b; margin:0 0 12px;">Tính lại <code>Rating</code> trung bình trên bảng <code>Cruises</code> và <code>Products</code> từ dữ liệu <code>Reviews</code> thực tế.</p>
+                        <button class="btn btn-primary" onclick="runSyncRatings()">Chạy sp_SyncCruiseRatings</button>
+                    </div>
+
+                    <div style="border:1px solid #e2e8f0; border-radius:12px; padding:16px; margin-bottom:14px;">
+                        <h4 style="margin:0 0 6px;">2. Sinh Tự Động Slug &amp; Metadata SEO Còn Thiếu</h4>
+                        <p style="font-size:0.85rem; color:#64748b; margin:0 0 12px;">Quét toàn bộ bảng <code>Products</code>, <code>BlogPosts</code>, <code>Destinations</code> để điền đầy đủ <code>Slug</code>, <code>MetaTitle</code>, <code>MetaDescription</code>, <code>CanonicalUrl</code>.</p>
+                        <button class="btn btn-primary" onclick="runOptimizeSeo()">Tối Ưu SEO Toàn Hệ Thống</button>
+                    </div>
+
+                    <div style="border:1px solid #e2e8f0; border-radius:12px; padding:16px;">
+                        <h4 style="margin:0 0 6px;">3. Quy Tắc URL Thân Thiện (ASP.NET Core Rewrite)</h4>
+                        <ul style="margin:0; padding-left:18px; font-size:0.86rem; color:#334155; line-height:1.7;">
+                            <li><code>/du-thuyen/{id}-{slug}</code> &rarr; <code>/cruise-detail.html?id={id}</code></li>
+                            <li><code>/khach-san/{id}-{slug}</code> &rarr; <code>/hotel-detail.html?id={id}</code></li>
+                            <li><code>/cam-nang/{slug}</code> &rarr; <code>/blog.html?slug={slug}</code></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: KIỂM TOÁN SEO -->
+        <div id="it-seo-panel" class="it-panel card" style="padding:24px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+                <div>
+                    <h3 style="margin:0 0 4px;">Báo Cáo Kiểm Toán &amp; Chỉnh Sửa Nhanh SEO Sản Phẩm</h3>
+                    <div style="font-size:0.84rem; color:#64748b;">IT có thể chỉnh sửa trực tiếp Meta Title, Meta Description, Keywords, Canonical URL &amp; Google Maps ngay tại bảng này.</div>
+                </div>
+                <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                    <select id="seoAuditFilter" onchange="renderSeoAuditTable()" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px;">
+                        <option value="All">Tất cả sản phẩm</option>
+                        <option value="Missing">Chỉ mục đang thiếu SEO</option>
+                        <option value="Complete">Đã đạt chuẩn SEO</option>
+                    </select>
+                    <button class="btn btn-outline" onclick="loadSeoAudit()">Kiểm Toán Lại</button>
+                    <button class="btn btn-primary" onclick="runOptimizeSeo()" style="background:#0d9488;border-color:#0d9488;color:#fff;display:inline-flex;align-items:center;gap:6px;"><img src="/images/icons/launch-rocket.png" style="width:15px;height:15px;object-fit:contain;" alt=""> Điền Tự Động Mục Thiếu</button>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Loại</th>
+                            <th>Sản Phẩm &amp; Slug</th>
+                            <th>Canonical URL &amp; Map</th>
+                            <th>Meta Title &amp; Description</th>
+                            <th>Kiểm Tra</th>
+                            <th style="text-align:right;">Tác Vụ SEO</th>
+                        </tr>
+                    </thead>
+                    <tbody id="seoAuditBody">
+                        <tr><td colspan="6" style="text-align:center;color:#64748b;">Đang tải kiểm toán SEO...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 3: PHÂN QUYỀN & MẬT KHẨU -->
+        <div id="it-users-panel" class="it-panel card" style="padding:24px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+                <div>
+                    <h3 style="margin:0 0 4px;">Quản Lý Tài Khoản &amp; Cấp Quyền Hệ Thống</h3>
+                    <p style="margin:0; font-size:0.86rem; color:#64748b;">IT hỗ trợ gán vai trò nghiệp vụ (trừ nâng cấp lên Admin) và đặt lại mật khẩu cho nhân sự.</p>
+                </div>
+                <input type="text" id="itUserSearch" placeholder="Tìm tên hoặc email..." oninput="renderUsersTable()" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px;">
+            </div>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Họ Tên / Username</th>
+                            <th>Email</th>
+                            <th>Quyền Hiện Tại</th>
+                            <th>Đổi Vai Trò</th>
+                            <th style="text-align:right;">Reset Mật Khẩu</th>
+                        </tr>
+                    </thead>
+                    <tbody id="itUsersBody">
+                        <tr><td colspan="5" style="text-align:center;color:#64748b;">Đang tải danh sách tài khoản...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 4: DEBUG API & NGHIỆP VỤ -->
+        <div id="it-debug-panel" class="it-panel">
+            <div class="it-grid-2" style="margin-bottom:20px;">
+                <!-- Card 1: JWT & Session Inspector -->
+                <div class="card" style="padding:20px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                        <h3 style="margin:0;">1. Trạng Thái Phiên Đăng Nhập &amp; JWT Token</h3>
+                        <button class="btn btn-outline" onclick="renderJwtInspector()">Làm Mới Phiên</button>
+                    </div>
+                    <div id="jwtInspectorBox" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px; font-size:0.88rem; line-height:1.7;"></div>
+                    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;">
+                        <button type="button" class="btn btn-primary" onclick="toggleDebugPreviewFromIt()" style="background:#0284c7; border-color:#0284c7; color:#ffffff;">⇄ Chuyển Xem Giao Diện Khách Hàng</button>
+                        <a href="/admin/products-hub.html" class="btn btn-outline" style="text-decoration:none;">Mở Studio Sản Phẩm &amp; SEO</a>
+                        <a href="/admin/cruises.html" class="btn btn-outline" style="text-decoration:none;">Mở Quản Lý Du Thuyền &amp; KS</a>
+                    </div>
+                </div>
+
+                <!-- Card 2: Điều hướng nhanh mọi phân hệ nghiệp vụ -->
+                <div class="card" style="padding:20px;">
+                    <h3 style="margin:0 0 8px;">2. Trung Tâm Truy Cập Nhanh Các Phân Hệ Nghiệp Vụ</h3>
+                    <p style="margin:0 0 12px; font-size:0.85rem; color:#64748b;">Dành cho IT &amp; Quản trị kiểm tra nhanh toàn bộ giao diện nghiệp vụ trên cùng 1 bảng điều khiển.</p>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                        <a href="/admin/products-hub.html" style="text-decoration:none; padding:11px 12px; border:1px solid #cbd5e1; border-radius:10px; background:#f0fdfa; color:#0f766e; font-weight:700; font-size:0.88rem; display:inline-flex; align-items:center; gap:6px;"><img src="/images/icons/folder.png" style="width:16px;height:16px;object-fit:contain;" alt=""> Sản Phẩm &amp; SEO Studio</a>
+                        <a href="/admin/cruises.html" style="text-decoration:none; padding:11px 12px; border:1px solid #cbd5e1; border-radius:10px; background:#f8fafc; color:#0f172a; font-weight:700; font-size:0.88rem; display:inline-flex; align-items:center; gap:6px;"><img src="/images/icons/cruise-yacht.png" style="width:16px;height:16px;object-fit:contain;" alt=""> Quản Lý Du Thuyền &amp; KS</a>
+                        <a href="/admin/cruise-editor.html" style="text-decoration:none; padding:11px 12px; border:1px solid #cbd5e1; border-radius:10px; background:#f8fafc; color:#0f172a; font-weight:700; font-size:0.88rem; display:inline-flex; align-items:center; gap:6px;"><img src="/images/icons/plus.png" style="width:16px;height:16px;object-fit:contain;" alt=""> Setup Du Thuyền Mới</a>
+                        <a href="/admin/hotel-editor.html" style="text-decoration:none; padding:11px 12px; border:1px solid #cbd5e1; border-radius:10px; background:#fffbeb; color:#b45309; font-weight:700; font-size:0.88rem; display:inline-flex; align-items:center; gap:6px;"><img src="/images/icons/cabin-bed.png" style="width:16px;height:16px;object-fit:contain;" alt=""> Setup Khách Sạn Mới</a>
+                        <a href="/admin/bookings.html" style="text-decoration:none; padding:11px 12px; border:1px solid #cbd5e1; border-radius:10px; background:#f8fafc; color:#0f172a; font-weight:700; font-size:0.88rem; display:inline-flex; align-items:center; gap:6px;"><img src="/images/icons/clipboard.png" style="width:16px;height:16px;object-fit:contain;" alt=""> Đơn Đặt Phòng &amp; Cabin</a>
+                        <a href="/admin/amenities.html" style="text-decoration:none; padding:11px 12px; border:1px solid #cbd5e1; border-radius:10px; background:#f8fafc; color:#0f172a; font-weight:700; font-size:0.88rem; display:inline-flex; align-items:center; gap:6px;"><img src="/images/icons/swimming-pool.png" style="width:16px;height:16px;object-fit:contain;" alt=""> Quản Lý Tiện Ích &amp; Ads</a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card 3: Live API Health & Latency Benchmark -->
+            <div class="card" style="padding:22px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+                    <div>
+                        <h3 style="margin:0 0 4px;">3. Kiểm Thử Trực Tiếp Các Endpoint API Nghiệp Vụ (Live API Debugger)</h3>
+                        <div style="font-size:0.84rem; color:#64748b;">Đo thời gian phản hồi (ms), mã HTTP Status và số lượng bản ghi trả về của các API trọng yếu.</div>
+                    </div>
+                    <button type="button" class="btn btn-primary" onclick="runApiHealthCheck()" style="background:#0d9488; border-color:#0d9488; color:#ffffff; font-weight:700;">▶ Chạy Kiểm Thử Toàn Bộ API</button>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Phân Hệ Nghiệp Vụ</th>
+                                <th>Endpoint</th>
+                                <th>HTTP Status</th>
+                                <th>Độ Trễ (Latency)</th>
+                                <th>Dữ Liệu Phản Hồi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="itApiDebugBody">
+                            <tr><td colspan="5" style="text-align:center;color:#64748b;">Bấm "Chạy Kiểm Thử Toàn Bộ API" hoặc chuyển sang tab này để kiểm tra tự động.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL CHỈNH SỬA NHANH SEO TRONG TRANG IT -->
+    <div id="itSeoModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.62); z-index:999; align-items:center; justify-content:center; padding:16px;">
+        <div style="background:#fff; border-radius:16px; padding:24px; width:95%; max-width:680px; max-height:90vh; overflow-y:auto; box-shadow:0 24px 48px rgba(15,23,42,0.28);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid #e2e8f0;">
+                <h3 id="itSeoModalHeader" style="margin:0; font-size:1.2rem; color:#0f172a;">Chỉnh Sửa Nhanh SEO Sản Phẩm</h3>
+                <button type="button" class="btn btn-outline" onclick="autoFillItSeoModal()" style="border-color:#0d9488; color:#0f766e; font-weight:700; display:inline-flex; align-items:center; gap:5px;"><img src="/images/icons/launch-rocket.png" style="width:15px;height:15px;object-fit:contain;" alt=""> Tự Sinh Chuẩn SEO</button>
+            </div>
+            <input type="hidden" id="itSeoProductId">
+            <div style="margin-bottom:12px;">
+                <label style="display:block; font-weight:700; font-size:0.86rem; margin-bottom:4px;">Meta Title (Google &amp; OpenGraph) *</label>
+                <input type="text" id="itSeoTitle" style="width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;">
+            </div>
+            <div style="margin-bottom:12px;">
+                <label style="display:block; font-weight:700; font-size:0.86rem; margin-bottom:4px;">Meta Description *</label>
+                <textarea id="itSeoDesc" rows="3" style="width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;"></textarea>
+            </div>
+            <div style="margin-bottom:12px;">
+                <label style="display:block; font-weight:700; font-size:0.86rem; margin-bottom:4px;">Meta Keywords</label>
+                <input type="text" id="itSeoKeywords" style="width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;">
+            </div>
+            <div style="margin-bottom:12px;">
+                <label style="display:block; font-weight:700; font-size:0.86rem; margin-bottom:4px;">Canonical URL (URL Friendly)</label>
+                <input type="text" id="itSeoCanonical" style="width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box; font-family:monospace;">
+            </div>
+            <div style="margin-bottom:16px;">
+                <label style="display:block; font-weight:700; font-size:0.86rem; margin-bottom:4px;">Link Google Maps</label>
+                <input type="text" id="itSeoMapUrl" placeholder="https://www.google.com/maps/@20.9522,107.0195,15z" style="width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;">
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:10px;">
+                <button type="button" class="btn btn-outline" onclick="closeItSeoModal()">Hủy</button>
+                <button type="button" class="btn btn-primary" onclick="saveItSeoModal()" style="background:#0d9488; border-color:#0d9488; color:#ffffff; font-weight:700;">Lưu Cấu Hình SEO</button>
+            </div>
+        </div>
+    </div>
+
+    <footer class="main-footer"></footer>
+    <script src="/js/popup.js"></script>
+    <script src="/js/navigation.js?v=26"></script>
+    <script src="/js/it-system.js?v=2"></script>
+</body>
+</html>
+

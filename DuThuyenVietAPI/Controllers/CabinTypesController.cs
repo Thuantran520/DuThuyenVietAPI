@@ -44,7 +44,7 @@ public class CabinTypesController : ControllerBase
         public string ImageUrl { get; set; } = string.Empty;
     }
 
-    [Authorize(Roles = "Admin,Manager,Staff")]
+    [Authorize(Roles = "Admin,Manager,Merchandiser,Staff")]
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CabinTypeDTO dto)
     {
@@ -63,7 +63,7 @@ public class CabinTypesController : ControllerBase
         return Ok(new { cabin.CabinTypeId, cabin.CruiseId, cabin.Name, cabin.Description, cabin.MaxOccupancy, cabin.BasePrice, cabin.TotalRooms, cabin.ImageUrl });
     }
 
-    [Authorize(Roles = "Admin,Manager,Staff")]
+    [Authorize(Roles = "Admin,Manager,Merchandiser,Staff")]
     [HttpPut("{id}")]
     public async Task<IActionResult> Update(int id, [FromBody] CabinTypeDTO dto)
     {
@@ -81,7 +81,7 @@ public class CabinTypesController : ControllerBase
         return Ok(new { cabin.CabinTypeId, cabin.CruiseId, cabin.Name, cabin.Description, cabin.MaxOccupancy, cabin.BasePrice, cabin.TotalRooms, cabin.ImageUrl });
     }
 
-    [Authorize(Roles = "Admin,Manager,Staff")]
+    [Authorize(Roles = "Admin,Manager,Merchandiser,Staff")]
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(int id)
     {

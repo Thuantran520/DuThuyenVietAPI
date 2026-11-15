@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trung Tâm Quản Lý Sản Phẩm (Merchandiser) - Du Thuyền Việt</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/admin.css?v=2">
+    <link rel="stylesheet" href="/css/layout.css">
+    <link rel="stylesheet" href="/css/popup.css">
+    <style>
+        .hub-header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; margin-bottom:24px; }
+        .hub-tabs { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:24px; border-bottom:2px solid #e2e8f0; padding-bottom:12px; }
+        .hub-tab { padding:10px 18px; border-radius:10px; border:1px solid #cbd5e1; background:#fff; cursor:pointer; font-weight:600; color:#475569; transition:all 0.2s; }
+        .hub-tab.active { background:var(--primary); color:#fff; border-color:var(--primary); }
+        .hub-panel { display:none; }
+        .hub-panel.active { display:block; }
+        .stat-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px; margin-bottom:24px; }
+        .stat-box { background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:18px; box-shadow:0 2px 10px rgba(0,0,0,0.03); }
+        .stat-box .num { font-size:1.75rem; font-weight:700; color:#0f172a; margin-top:4px; }
+        .form-grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+        @media (max-width:768px){ .form-grid-2 { grid-template-columns:1fr; } }
+        .badge-type { display:inline-block; white-space:nowrap; padding:4px 10px; border-radius:999px; font-size:0.78rem; font-weight:700; line-height:1.2; }
+        .badge-cruise { background:#e0f2fe; color:#0369a1; }
+        .badge-hotel { background:#fef3c7; color:#b45309; }
+    </style>
+</head>
+<body>
+    <header class="main-header"></header>
+
+    <div class="breadcrumbs-container">
+        <div class="container">
+            <ul class="breadcrumbs">
+                <li><a href="/index.html">Trang chủ</a></li>
+                <li class="active">Quản Lý Sản Phẩm (Merchandiser)</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="container py-5">
+        <div class="hub-header">
+            <div>
+                <h1 style="font-size:1.8rem; color:#0f172a; margin:0 0 6px;">Trung Tâm Quản Lý Sản Phẩm &amp; SEO Studio</h1>
+                <p style="color:#64748b; margin:0;">Workspace chuyên nghiệp cho Merchandiser, IT &amp; Quản trị — quản lý tập trung bảng cha <strong>Products</strong>, chuẩn hóa <strong>SEO / OpenGraph / Google Maps</strong>, nhánh <strong>Du thuyền</strong> và <strong>Khách sạn Hạ Long</strong>.</p>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <a href="/admin/cruise-editor.html" class="btn btn-primary" style="text-decoration:none; padding:10px 16px; border-radius:10px; background:#0d9488; border-color:#0d9488; color:#ffffff; font-weight:700;">+ Thêm Du Thuyền</a>
+                <a href="/admin/hotel-editor.html" class="btn btn-primary" style="text-decoration:none; padding:10px 16px; border-radius:10px; background:#d97706; border-color:#d97706; color:#ffffff; font-weight:700;">+ Thêm Khách Sạn</a>
+                <a href="/admin/cruises.html" class="btn btn-outline" style="text-decoration:none; padding:10px 14px; border-radius:10px;">Quản Lý Chung</a>
+                <a href="/admin/it-system.html" class="btn btn-outline" style="text-decoration:none; padding:10px 14px; border-radius:10px;">IT &amp; Debug Hệ Thống</a>
+            </div>
+        </div>
+
+        <div class="stat-cards" style="grid-template-columns:repeat(auto-fit, minmax(190px, 1fr));">
+            <div class="stat-box"><div style="color:#64748b;font-size:0.85rem;">Tổng Sản Phẩm (Products)</div><div class="num" id="statTotalProducts">0</div></div>
+            <div class="stat-box"><div style="color:#0369a1;font-size:0.85rem;">Nhánh Du Thuyền (Cruises)</div><div class="num" id="statTotalCruises">0</div></div>
+            <div class="stat-box"><div style="color:#b45309;font-size:0.85rem;">Nhánh Khách Sạn (Hotels)</div><div class="num" id="statTotalHotels">0</div></div>
+            <div class="stat-box"><div style="color:#15803d;font-size:0.85rem;">Đã Đạt Chuẩn SEO</div><div class="num" id="statSeoReady" style="color:#15803d;">0 / 0</div></div>
+            <div class="stat-box"><div style="color:#0d9488;font-size:0.85rem;">Bài Viết Cẩm Nang</div><div class="num" id="statTotalBlogs">0</div></div>
+        </div>
+
+        <div class="hub-tabs">
+            <button class="hub-tab active" onclick="switchHubTab('panel-catalog')">1. Bảng Cha Products &amp; SEO Studio</button>
+            <button class="hub-tab" onclick="switchHubTab('panel-cruises')">2. Nhánh Du Thuyền</button>
+            <button class="hub-tab" onclick="switchHubTab('panel-hotels')">3. Khách Sạn Hạ Long</button>
+            <button class="hub-tab" onclick="switchHubTab('panel-blog')">4. Cẩm Nang &amp; Tiện Ích</button>
+            <button class="hub-tab" onclick="switchHubTab('panel-marketing')">5. Email Marketing</button>
+        </div>
+
+        <!-- PANEL 1: BẢNG CHA PRODUCTS & SEO -->
+        <div id="panel-catalog" class="hub-panel active card" style="padding:24px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+                <div>
+                    <h3 style="margin:0 0 4px;">Danh Mục Hợp Nhất (Products) &amp; Quản Trị SEO Chuyên Nghiệp</h3>
+                    <div id="catalogSeoSummaryBar" style="font-size:0.84rem; color:#64748b;">Kiểm tra Meta Title, Meta Description, Keywords, Canonical URL &amp; Google Maps cho từng sản phẩm.</div>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                    <select id="catalogTypeFilter" onchange="loadProductCatalog()" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px;">
+                        <option value="All">Tất cả loại sản phẩm</option>
+                        <option value="Cruise">Chỉ Du thuyền</option>
+                        <option value="Hotel">Chỉ Khách sạn</option>
+                    </select>
+                    <select id="catalogSeoFilter" onchange="renderProductCatalogTable()" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px;">
+                        <option value="All">Mọi trạng thái SEO</option>
+                        <option value="Ready">Đã đạt chuẩn SEO (≥80%)</option>
+                        <option value="Missing">Cần tối ưu / Thiếu Meta</option>
+                    </select>
+                    <input type="text" id="catalogSearch" placeholder="Tìm tên hoặc slug..." oninput="loadProductCatalog()" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; min-width:190px;">
+                    <button type="button" class="btn btn-primary" onclick="optimizeAllCatalogSeo()" style="background:#0f766e; border-color:#0f766e; color:#ffffff; font-weight:700; padding:8px 14px; border-radius:8px; display:inline-flex; align-items:center; gap:6px;"><img src="/images/icons/launch-rocket.png" style="width:16px;height:16px;object-fit:contain;" alt=""> Tự Động Chuẩn Hóa SEO</button>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Loại</th>
+                            <th>Tên Sản Phẩm &amp; Khu Vực</th>
+                            <th>URL Thân Thiện &amp; Map</th>
+                            <th>Cấu Hình Thẻ Meta (Title &amp; Description)</th>
+                            <th>Điểm SEO</th>
+                            <th>Trạng Thái</th>
+                            <th style="text-align:right;">Tác Vụ Nghiệp Vụ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="catalogTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- PANEL 2: QUẢN LÝ DU THUYỀN -->
+        <div id="panel-cruises" class="hub-panel card" style="padding:24px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+                <h3 style="margin:0;">Nhánh Du Thuyền</h3>
+                <div style="display:flex; gap:10px;">
+                    <a href="/admin/cruise-editor.html" class="btn btn-primary" style="text-decoration:none;">+ Setup Du Thuyền Mới</a>
+                    <a href="/admin/cruises.html" class="btn btn-outline" style="text-decoration:none;">Mở trang quản lý chung →</a>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr><th>ID</th><th>Tên Du Thuyền</th><th>Điểm Đến</th><th>Giá Từ</th><th>Đánh Giá</th><th>Trạng Thái</th><th style="text-align:right;">Hành Động</th></tr>
+                    </thead>
+                    <tbody id="hubCruisesBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- PANEL 3: QUẢN LÝ KHÁCH SẠN HẠ LONG -->
+        <div id="panel-hotels" class="hub-panel card" style="padding:24px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+                <h3 style="margin:0;">Nhánh Khách Sạn Mặt Đất (Vịnh Hạ Long)</h3>
+                <div style="display:flex; gap:10px;">
+                    <a href="/admin/hotel-editor.html" class="btn btn-primary" style="text-decoration:none; background:#d97706; border-color:#d97706; color:#ffffff;">+ Setup Khách Sạn Mới</a>
+                    <button class="btn btn-outline" onclick="openHotelModal()">+ Tạo Nhanh</button>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr><th>ID</th><th>Khách Sạn</th><th>Khu Vực &amp; Sao</th><th>Giá Đêm Từ</th><th>Số Hạng Phòng</th><th>Trạng Thái</th><th style="text-align:right;">Hành Động</th></tr>
+                    </thead>
+                    <tbody id="hubHotelsBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- PANEL 4: CẨM NANG BLOG & LIÊN KẾT TIỆN ÍCH -->
+        <div id="panel-blog" class="hub-panel card" style="padding:24px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+                <h3 style="margin:0;">Quản Lý Bài Viết Cẩm Nang &amp; Tiện Ích</h3>
+                <div style="display:flex; gap:10px;">
+                    <a href="/admin/amenities.html?v=3" class="btn btn-outline" style="text-decoration:none;">Quản Lý Tiện Ích</a>
+                    <a href="/admin/ads.html" class="btn btn-outline" style="text-decoration:none;">Popup Quảng Cáo</a>
+                    <button class="btn btn-primary" onclick="openBlogModal()">+ Viết Bài Cẩm Nang</button>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr><th>ID</th><th>Tiêu Đề</th><th>Slug URL</th><th>Ngày Đăng</th><th style="text-align:right;">Thao Tác</th></tr>
+                    </thead>
+                    <tbody id="hubBlogsBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- PANEL 5: EMAIL MARKETING & SUBSCRIBERS -->
+        <div id="panel-marketing" class="hub-panel card" style="padding:24px;">
+            <style>
+                .mkt-studio-grid { display: grid; grid-template-columns: 1fr 1.08fr; gap: 22px; align-items: stretch; margin-bottom: 24px; }
+                @media (max-width: 980px) { .mkt-studio-grid { grid-template-columns: 1fr; } }
+                .mkt-sub-card { border: 1px solid #e2e8f0; border-radius: 14px; background: #ffffff; overflow: hidden; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04); }
+                .mkt-studio-col-card { border: 1px solid #e2e8f0; border-radius: 14px; background: #ffffff; padding: 20px; display: flex; flex-direction: column; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04); }
+            </style>
+
+            <!-- Studio Header Bar -->
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:14px; padding-bottom:18px; margin-bottom:22px; border-bottom:1px solid #e2e8f0;">
+                <div>
+                    <h3 style="margin:0; font-size:1.18rem; color:#0f172a;">Trung Tâm Chiến Dịch Email Marketing &amp; Bản Tin</h3>
+                    <div style="font-size:0.86rem; color:#64748b; margin-top:4px;">Thiết kế nội dung Email HTML, xem trước trực quan song song và quản lý danh sách khách hàng đăng ký nhận tin.</div>
+                    <div id="mktMailchimpBadge" style="margin-top:8px; font-size:12px; color:#64748b;">Đang kiểm tra kết nối Mailchimp...</div>
+                </div>
+                <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
+                    <button type="button" class="btn btn-outline" onclick="fillMarketingSampleTemplate()">Chèn mẫu Quảng Bá Du Thuyền 5 Sao</button>
+                    <button type="button" id="btnSyncMailchimp" class="btn btn-outline" onclick="syncMarketingToMailchimp()">Đồng bộ Mailchimp</button>
+                    <button type="button" class="btn btn-outline" onclick="loadMarketingSubscribers()">Làm mới</button>
+                </div>
+            </div>
+
+            <!-- Row 1: Balanced 2-Column Studio (Composer Left | Live Preview Right) -->
+            <div class="mkt-studio-grid">
+                <div class="mkt-studio-col-card">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid #f1f5f9;">
+                        <h4 style="margin:0; font-size:0.98rem; color:#0f172a;">1. Soạn Thảo Chiến Dịch Email</h4>
+                        <span style="font-size:11.5px; font-weight:600; color:#0f766e; background:#f0fdfa; border:1px solid #ccfbf1; padding:3px 9px; border-radius:999px;">HTML Studio</span>
+                    </div>
+                    <div style="margin-bottom:12px;">
+                        <label style="display:block; font-weight:600; font-size:0.88rem; color:#334155; margin-bottom:5px;">Kênh gửi chiến dịch</label>
+                        <select id="mktProvider" style="width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box; background:#fff;">
+                            <option value="auto">Tự động (Ưu tiên Mailchimp, dự phòng SMTP)</option>
+                            <option value="mailchimp">Mailchimp Marketing API</option>
+                            <option value="smtp">SMTP Truyền Thống</option>
+                        </select>
+                    </div>
+                    <div style="margin-bottom:12px;">
+                        <label style="display:block; font-weight:600; font-size:0.88rem; color:#334155; margin-bottom:5px;">Tiêu đề Email (Subject) *</label>
+                        <input type="text" id="mktSubject" value="[Du Thuyền Việt] Hải Trình Di Sản: Bộ Sưu Tập Du Thuyền 5 Sao Vịnh Hạ Long &amp; Lan Hạ" style="width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;">
+                    </div>
+                    <div style="margin-bottom:12px;">
+                        <label style="display:block; font-weight:600; font-size:0.88rem; color:#334155; margin-bottom:5px;">Gửi thử tới Email (để trống nếu gửi toàn bộ danh sách nhận tin)</label>
+                        <input type="email" id="mktTestEmail" placeholder="nhap-email-nhan-thu@gmail.com" style="width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;">
+                    </div>
+                    <div style="margin-bottom:14px; flex:1; display:flex; flex-direction:column;">
+                        <label style="display:block; font-weight:600; font-size:0.88rem; color:#334155; margin-bottom:5px;">Nội dung Email (HTML) *</label>
+                        <textarea id="mktHtmlBody" rows="12" oninput="updateMarketingPreview()" style="width:100%; flex:1; min-height:220px; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box; font-family:monospace; font-size:12.5px; line-height:1.5; resize:vertical;"></textarea>
+                    </div>
+                    <div id="mktResultBanner" style="display:none; padding:12px; border-radius:10px; margin-bottom:12px; font-size:0.9rem;"></div>
+                    <button type="button" id="btnSendMarketingCampaign" class="btn btn-primary" onclick="sendMarketingCampaign()" style="width:100%; padding:11px 16px; font-weight:700;">Gửi Chiến Dịch Email Marketing</button>
+                </div>
+
+                <div class="mkt-studio-col-card" style="padding:0; overflow:hidden;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:#0f172a; color:#f8fafc;">
+                        <div style="display:flex; align-items:center; gap:10px;">
+                            <div style="display:flex; gap:6px;">
+                                <span style="width:10px; height:10px; border-radius:50%; background:#ef4444; display:inline-block;"></span>
+                                <span style="width:10px; height:10px; border-radius:50%; background:#f59e0b; display:inline-block;"></span>
+                                <span style="width:10px; height:10px; border-radius:50%; background:#10b981; display:inline-block;"></span>
+                            </div>
+                            <span style="font-size:12.5px; font-weight:600; color:#e2e8f0;">2. Live Preview — Hiển thị hộp thư khách hàng</span>
+                        </div>
+                        <span style="font-size:11px; color:#5eead4; background:rgba(20,184,166,0.16); padding:2px 8px; border-radius:999px; font-weight:600;">Real-time</span>
+                    </div>
+                    <div id="mktEmailPreview" style="flex:1; min-height:460px; max-height:640px; overflow:auto; background:#e2e8f0; padding:16px;"></div>
+                </div>
+            </div>
+
+            <!-- Row 2: Full-Width 100% Subscriber Management Table -->
+            <div class="mkt-sub-card">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; padding:16px 20px; background:#f8fafc; border-bottom:1px solid #e2e8f0;">
+                    <div>
+                        <h4 style="margin:0; font-size:1rem; color:#0f172a;">3. Danh Sách Khách Hàng Đăng Ký Nhận Tin (<span id="mktSubCount">0</span> đang nhận)</h4>
+                        <div style="font-size:0.82rem; color:#64748b; margin-top:2px;">Đồng bộ 2 chiều với Mailchimp và lọc nhanh trạng thái hủy nhận / đang nhận bản tin.</div>
+                    </div>
+                    <div style="display:flex; align-items:center; flex-wrap:wrap; gap:10px;">
+                        <input type="text" id="mktSubSearchInput" placeholder="Tìm theo email hoặc tên..." oninput="filterMarketingSubscribersUI()" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem; min-width:230px; background:#fff;">
+                        <select id="mktSubStatusFilter" onchange="filterMarketingSubscribersUI()" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem; background:#fff;">
+                            <option value="all">Tất cả trạng thái</option>
+                            <option value="active">Đang nhận tin</option>
+                            <option value="inactive">Đã hủy nhận tin</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="table-responsive" style="width:100%; overflow-x:auto;">
+                    <table style="width:100%; border-collapse:collapse;">
+                        <thead>
+                            <tr>
+                                <th style="width:48%; white-space:nowrap;">Email / Gmail</th>
+                                <th style="width:18%; white-space:nowrap;">Trạng thái</th>
+                                <th style="width:16%; white-space:nowrap;">Ngày đăng ký</th>
+                                <th style="width:18%; text-align:right; white-space:nowrap;">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody id="mktSubscribersBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL SỬA SEO PRODUCT (SEO & OPENGRAPH STUDIO CHUYÊN NGHIỆP) -->
+    <div id="seoModal" class="inline-modal-overlay" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.62); z-index:999; align-items:center; justify-content:center; padding:16px;">
+        <div style="background:#fff; border-radius:18px; padding:26px; width:96%; max-width:980px; max-height:92vh; overflow-y:auto; box-shadow:0 24px 48px rgba(15,23,42,0.28);">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; padding-bottom:14px; border-bottom:1px solid #e2e8f0; margin-bottom:18px;">
+                <div>
+                    <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+                        <span id="seoModalBadge" class="badge-type badge-cruise">Du thuyền</span>
+                        <h3 id="seoModalTitle" style="margin:0; font-size:1.25rem; color:#0f172a;">Studio Chỉnh Sửa SEO &amp; Chia Sẻ Mạng Xã Hội</h3>
+                    </div>
+                    <div style="font-size:0.84rem; color:#64748b;">Tối ưu hiển thị trên Google Search (SERP), thẻ chia sẻ Facebook / Zalo OpenGraph và tọa độ Google Maps.</div>
+                </div>
+                <div style="display:flex; gap:8px; align-items:center;">
+                    <button type="button" class="btn btn-outline" onclick="autoFillCurrentProductSeo()" style="border-color:#0d9488; color:#0f766e; font-weight:700; display:inline-flex; align-items:center; gap:6px;"><img src="/images/icons/launch-rocket.png" style="width:15px;height:15px;object-fit:contain;" alt=""> Tự Sinh Chuẩn SEO</button>
+                    <a id="seoModalEditorLink" href="#" class="btn btn-outline" style="text-decoration:none; font-weight:600;">Mở Trang Setup Đầy Đủ →</a>
+                </div>
+            </div>
+
+            <input type="hidden" id="seoProductId">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(360px, 1fr)); gap:22px; align-items:start;">
+                <!-- Cột Trái: Form chỉnh sửa SEO -->
+                <div>
+                    <div style="margin-bottom:12px;">
+                        <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+                            <label style="font-weight:700; font-size:0.88rem; color:#1e293b;">Meta Title (Tiêu đề Google &amp; Facebook) *</label>
+                            <span id="seoTitleCount" style="font-size:0.78rem; color:#64748b; font-weight:600;">0 / 65 ký tự</span>
+                        </div>
+                        <input type="text" id="seoMetaTitle" oninput="updateSeoStudioPreview()" placeholder="VD: Du Thuyền Ambassador 5 Sao Vịnh Hạ Long | Giá Tốt Nhất" style="width:100%;padding:9px 11px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;">
+                    </div>
+                    <div style="margin-bottom:12px;">
+                        <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+                            <label style="font-weight:700; font-size:0.88rem; color:#1e293b;">Meta Description (Mô tả chuẩn SEO &amp; OG) *</label>
+                            <span id="seoDescCount" style="font-size:0.78rem; color:#64748b; font-weight:600;">0 / 160 ký tự</span>
+                        </div>
+                        <textarea id="seoMetaDesc" rows="3" oninput="updateSeoStudioPreview()" placeholder="Mô tả hấp dẫn từ 110-160 ký tự có chứa từ khóa chính và ưu đãi đặt phòng..." style="width:100%;padding:9px 11px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;"></textarea>
+                    </div>
+                    <div style="margin-bottom:12px;">
+                        <label style="display:block; font-weight:700; font-size:0.88rem; color:#1e293b; margin-bottom:4px;">Meta Keywords (Từ khóa cách nhau dấu phẩy)</label>
+                        <input type="text" id="seoMetaKw" oninput="updateSeoStudioPreview()" placeholder="du thuyền hạ long, đặt phòng du thuyền 5 sao, nghỉ dưỡng vịnh hạ long" style="width:100%;padding:9px 11px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;">
+                    </div>
+                    <div style="margin-bottom:12px;">
+                        <label style="display:block; font-weight:700; font-size:0.88rem; color:#1e293b; margin-bottom:4px;">Canonical URL (Đường dẫn URL Friendly)</label>
+                        <input type="text" id="seoCanonical" oninput="updateSeoStudioPreview()" placeholder="/du-thuyen/1-ten-san-pham" style="width:100%;padding:9px 11px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;font-family:monospace;">
+                    </div>
+                    <div style="margin-bottom:10px;">
+                        <label style="display:block; font-weight:700; font-size:0.88rem; color:#1e293b; margin-bottom:4px;">Đường dẫn Google Maps (Nhúng vị trí sản phẩm)</label>
+                        <input type="text" id="seoMapUrl" oninput="updateSeoStudioPreview()" placeholder="https://www.google.com/maps/@20.9522,107.0195,15z" style="width:100%;padding:9px 11px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;">
+                    </div>
+                </div>
+
+                <!-- Cột Phải: Live Preview Google SERP & Facebook/Zalo Card -->
+                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:14px; padding:16px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                        <span style="font-size:0.8rem; font-weight:800; color:#475569; text-transform:uppercase; letter-spacing:0.04em;">Chấm Điểm &amp; Xem Trước Trực Tiếp</span>
+                        <span id="seoLiveScoreBadge" style="font-size:0.82rem; font-weight:800; padding:4px 10px; border-radius:999px; background:#dcfce7; color:#166534;">100/100 Chuẩn SEO</span>
+                    </div>
+                    <div id="seoLiveChecklist" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; font-size:0.76rem;"></div>
+
+                    <!-- Google Search Snippet Preview -->
+                    <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; padding:12px 14px; margin-bottom:12px;">
+                        <div style="font-size:11px; color:#64748b; font-weight:700; margin-bottom:4px;">XEM TRƯỚC KẾT QUẢ TÌM KIẾM GOOGLE</div>
+                        <div id="seoPreviewGoogleUrl" style="font-size:12px; color:#0f766e; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">https://duthuyenviet.vn/du-thuyen/...</div>
+                        <div id="seoPreviewGoogleTitle" style="font-size:16px; font-weight:700; color:#1a0dab; line-height:1.3; margin:3px 0; display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden;">Tiêu đề trang trên Google</div>
+                        <div id="seoPreviewGoogleDesc" style="font-size:12.5px; color:#475569; line-height:1.45; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">Mô tả ngắn hiển thị trên kết quả tìm kiếm Google...</div>
+                    </div>
+
+                    <!-- Facebook / Zalo OpenGraph Card Preview -->
+                    <div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:10px; overflow:hidden;">
+                        <div style="padding:8px 12px; font-size:11px; color:#64748b; font-weight:700; border-bottom:1px solid #f1f5f9;">XEM TRƯỚC CHIA SẺ FACEBOOK / ZALO (OPENGRAPH)</div>
+                        <div style="height:130px; background:#e2e8f0; overflow:hidden;">
+                            <img id="seoPreviewOgImg" src="/images/default-cruise.jpg" alt="OG Preview" style="width:100%; height:100%; object-fit:cover;">
+                        </div>
+                        <div style="padding:10px 12px; background:#f1f5f9;">
+                            <div style="font-size:10.5px; color:#64748b; font-weight:700; text-transform:uppercase;">DUTHUYENVIET.VN</div>
+                            <div id="seoPreviewOgTitle" style="font-size:13.5px; font-weight:700; color:#0f172a; margin:2px 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Tiêu đề khi chia sẻ link</div>
+                            <div id="seoPreviewOgDesc" style="font-size:12px; color:#475569; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Mô tả ngắn khi gửi link qua Facebook hoặc Zalo...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:20px; padding-top:14px; border-top:1px solid #e2e8f0;">
+                <a id="seoModalLiveUrl" href="#" target="_blank" style="font-size:0.86rem; font-weight:700; color:#0284c7; text-decoration:none; display:inline-flex; align-items:center; gap:5px;"><img src="/images/icons/website-globe.png" style="width:15px;height:15px;object-fit:contain;" alt=""> Mở xem trang sản phẩm thực tế</a>
+                <div style="display:flex; gap:10px;">
+                    <button class="btn btn-outline" onclick="closeModal('seoModal')">Đóng</button>
+                    <button class="btn btn-primary" onclick="saveProductSeo()" style="background:#0d9488; border-color:#0d9488; color:#ffffff; font-weight:700;">Lưu Cấu Hình SEO</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL THÊM KHÁCH SẠN -->
+    <div id="hotelModal" class="inline-modal-overlay" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:999; align-items:center; justify-content:center;">
+        <div style="background:#fff; border-radius:16px; padding:26px; width:94%; max-width:650px; max-height:90vh; overflow-y:auto;">
+            <h3 style="margin:0 0 16px;">Thêm Khách Sạn Vịnh Hạ Long Mới</h3>
+            <div class="form-grid-2">
+                <div><label>Tên Khách Sạn *</label><input type="text" id="hName" style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;"></div>
+                <div><label>Khu vực (Bãi Cháy, Tuần Châu...)</label><input type="text" id="hDistrict" value="Bãi Cháy" style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;"></div>
+                <div><label>Hạng Sao (1-5)</label><input type="number" id="hStar" value="5" min="1" max="5" style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;"></div>
+                <div><label>Tổng số phòng</label><input type="number" id="hRooms" value="50" min="1" style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;"></div>
+            </div>
+            <div style="margin-top:12px;"><label>Địa chỉ chi tiết *</label><input type="text" id="hAddress" style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;"></div>
+            <div style="margin-top:12px;"><label>Ảnh đại diện (URL)</label><input type="text" id="hThumb" value="/images/hero-bg.jpg" style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;"></div>
+            <div style="margin-top:12px;"><label>Mô tả ngắn (SEO Description)</label><textarea id="hShort" rows="2" style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;"></textarea></div>
+            <div style="margin-top:12px;"><label>Mô tả chi tiết</label><textarea id="hDesc" rows="3" style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;"></textarea></div>
+            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:18px;">
+                <button class="btn btn-outline" onclick="closeModal('hotelModal')">Hủy</button>
+                <button class="btn btn-primary" onclick="createNewHotel()">Lưu Khách Sạn</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL THÊM HẠNG PHÒNG KHÁCH SẠN -->
+    <div id="roomModal" class="inline-modal-overlay" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:999; align-items:center; justify-content:center;">
+        <div style="background:#fff; border-radius:16px; padding:26px; width:92%; max-width:520px;">
+            <h3 style="margin:0 0 14px;">Thêm Hạng Phòng Cho Khách Sạn</h3>
+            <input type="hidden" id="rmHotelId">
+            <div style="margin-bottom:10px;"><label>Tên hạng phòng *</label><input type="text" id="rmName" placeholder="VD: Deluxe Ocean View" style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;"></div>
+            <div class="form-grid-2">
+                <div><label>Giá / đêm (VNĐ) *</label><input type="number" id="rmPrice" value="2000000" style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;"></div>
+                <div><label>Số phòng</label><input type="number" id="rmTotal" value="10" style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;"></div>
+                <div><label>Loại giường</label><input type="text" id="rmBed" value="1 Giường King" style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;"></div>
+                <div><label>Diện tích (m²)</label><input type="number" id="rmArea" value="38" style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;"></div>
+            </div>
+            <div style="margin-top:12px; display:flex; gap:18px;">
+                <label><input type="checkbox" id="rmBreakfast" checked> Bao gồm ăn sáng</label>
+                <label><input type="checkbox" id="rmSeaView" checked> Hướng Vịnh / Biển</label>
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:18px;">
+                <button class="btn btn-outline" onclick="closeModal('roomModal')">Hủy</button>
+                <button class="btn btn-primary" onclick="saveNewRoom()">Thêm Phòng</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL THÊM BÀI VIẾT BLOG & SEO -->
+    <div id="blogModal" class="inline-modal-overlay" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:999; align-items:center; justify-content:center;">
+        <div style="background:#fff; border-radius:16px; padding:26px; width:94%; max-width:620px; max-height:90vh; overflow-y:auto;">
+            <h3 style="margin:0 0 14px;">Đăng Bài Viết Cẩm Nang Du Lịch</h3>
+            <div style="margin-bottom:10px;"><label>Tiêu đề bài viết *</label><input type="text" id="blTitle" style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;"></div>
+            <div style="margin-bottom:10px;"><label>Tóm tắt (Meta Description)</label><textarea id="blSummary" rows="2" style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;"></textarea></div>
+            <div style="margin-bottom:10px;"><label>Ảnh bìa (URL)</label><input type="text" id="blThumb" value="/images/default-cruise.jpg" style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;"></div>
+            <div style="margin-bottom:10px;"><label>Nội dung (HTML/Text)</label><textarea id="blContent" rows="5" style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box;"></textarea></div>
+            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+                <button class="btn btn-outline" onclick="closeModal('blogModal')">Hủy</button>
+                <button class="btn btn-primary" onclick="saveNewBlog()">Xuất Bản Bài Viết</button>
+            </div>
+        </div>
+    </div>
+
+    <footer class="main-footer"></footer>
+    <script src="/js/popup.js"></script>
+    <script src="/js/navigation.js?v=27"></script>
+    <script src="/js/products-hub.js?v=7"></script>
+</body>
+</html>
+

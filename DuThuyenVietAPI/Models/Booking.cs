@@ -2,6 +2,7 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace DuThuyenVietAPI.Models;
 
@@ -11,11 +12,23 @@ public partial class Booking
 
     public string BookingCode { get; set; }
 
+    public string BookingType { get; set; } = "Cruise"; // "Cruise" | "Hotel"
+
     public string UserId { get; set; }
 
-    public int ScheduleId { get; set; }
+    public int? ProductId { get; set; }
 
-    public int CabinTypeId { get; set; }
+    public int? ScheduleId { get; set; }
+
+    public int? CabinTypeId { get; set; }
+
+    public int? HotelRoomTypeId { get; set; }
+
+    public DateTime? CheckInDate { get; set; }
+
+    public DateTime? CheckOutDate { get; set; }
+
+    public int? Nights { get; set; }
 
     public int NumberOfRooms { get; set; }
 
@@ -48,4 +61,12 @@ public partial class Booking
     public virtual ICollection<Review> Reviews { get; set; } = new List<Review>();
 
     public virtual Schedule Schedule { get; set; }
+
+    [JsonIgnore]
+    public virtual Product Product { get; set; }
+
+    public virtual HotelRoomType HotelRoomType { get; set; }
+
+    [JsonIgnore]
+    public virtual ApplicationUser User { get; set; }
 }

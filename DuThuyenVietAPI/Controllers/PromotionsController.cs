@@ -175,7 +175,7 @@ public class PromotionsController : ControllerBase
     /// <summary>
     /// Thêm mới mã khuyến mãi (Chỉ duy nhất Admin)
     /// </summary>
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin,Manager,Merchandiser")]
     [HttpPost]
     public async Task<IActionResult> CreatePromotion([FromBody] CreatePromotionDTO dto)
     {
@@ -225,7 +225,7 @@ public class PromotionsController : ControllerBase
     /// <summary>
     /// Lấy toàn bộ danh sách mã khuyến mãi (Chỉ duy nhất Admin)
     /// </summary>
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin,Manager,Accountant,Merchandiser")]
     [HttpGet("All")]
     public async Task<IActionResult> GetAllPromotions()
     {
@@ -248,7 +248,7 @@ public class PromotionsController : ControllerBase
     /// <summary>
     /// Cập nhật mã khuyến mãi
     /// </summary>
-    [Authorize(Roles = "Admin,Manager,Staff")]
+    [Authorize(Roles = "Admin,Manager,Merchandiser,Staff")]
     [HttpPut("{id}")]
     public async Task<IActionResult> UpdatePromotion(int id, [FromBody] CreatePromotionDTO dto)
     {
@@ -291,7 +291,7 @@ public class PromotionsController : ControllerBase
     /// <summary>
     /// Xóa mã khuyến mãi
     /// </summary>
-    [Authorize(Roles = "Admin,Manager,Staff")]
+    [Authorize(Roles = "Admin,Manager,Merchandiser,Staff")]
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeletePromotion(int id)
     {

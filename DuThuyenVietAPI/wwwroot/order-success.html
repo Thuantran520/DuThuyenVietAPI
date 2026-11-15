@@ -308,6 +308,7 @@
     <script src="/js/popup.js"></script>
     <script src="/js/navigation.js"></script>
     <script>
+        // @ts-nocheck
         document.addEventListener('DOMContentLoaded', async () => {
             const urlParams = new URLSearchParams(window.location.search);
             const bookingCode = urlParams.get('code') || urlParams.get('bookingCode') || '';

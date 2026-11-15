@@ -47,7 +47,7 @@ public class DestinationsController : ControllerBase
         public string ImageUrl { get; set; } = string.Empty;
     }
 
-    [Authorize(Roles = "Admin,Manager")]
+    [Authorize(Roles = "Admin,Manager,Merchandiser")]
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] DestinationDTO dto)
     {
@@ -79,7 +79,7 @@ public class DestinationsController : ControllerBase
         return Ok(new { destination.DestinationId, destination.Name, destination.Slug });
     }
 
-    [Authorize(Roles = "Admin,Manager")]
+    [Authorize(Roles = "Admin,Manager,Merchandiser")]
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(int id)
     {

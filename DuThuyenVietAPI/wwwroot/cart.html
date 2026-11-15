@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sổ Hải Trình &amp; Ví Đặt Chỗ Thông Minh | DuThuyenViet</title>
+    <meta name="description" content="Sổ Hải Trình & Ví Đặt Chỗ Hợp Nhất Du Thuyền và Khách Sạn Vịnh Hạ Long: so sánh trực quan hạng phòng, áp ví voucher ưu đãi và thanh toán một chạm.">
+    <meta name="robots" content="noindex, follow">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/layout.css">
+    <link rel="stylesheet" href="/css/popup.css">
+    <style>
+        .cart-page-wrap { max-width: 1260px; margin: 26px auto 64px; padding: 0 20px; }
+        .wallet-hero {
+            background: linear-gradient(135deg, #0f172a 0%, #134e4a 60%, #0f766e 100%);
+            border-radius: 20px;
+            padding: 24px 28px;
+            color: #f8fafc;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin-bottom: 20px;
+            box-shadow: 0 16px 36px rgba(15, 23, 42, 0.16);
+        }
+        .wallet-hero h1 { margin: 0 0 6px; font-size: 1.75rem; color: #ffffff; font-family: 'Playfair Display', serif; }
+        .wallet-hero p { margin: 0; font-size: 0.92rem; color: #cbd5e1; }
+        .wallet-steps {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 22px;
+        }
+        .wallet-step {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 13px;
+            color: #475569;
+        }
+        .wallet-step.active { border-color: #0d9488; background: #f0fdfa; color: #0f172a; font-weight: 600; }
+        .wallet-step-num {
+            width: 28px; height: 28px; border-radius: 50%;
+            background: #0d9488; color: #ffffff; font-weight: 800; font-size: 13px;
+            display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+        }
+        .cart-layout { display: grid; grid-template-columns: 1.62fr 1fr; gap: 24px; align-items: start; }
+        .cart-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 18px; padding: 22px; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05); }
+        .toolbar-row {
+            display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+            padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid #e2e8f0;
+        }
+        .cart-item {
+            display: grid; grid-template-columns: 145px 1fr; gap: 18px;
+            padding: 18px; border: 1.5px solid #e2e8f0; border-radius: 16px;
+            margin-bottom: 16px; transition: all 0.2s; background: #ffffff;
+        }
+        .cart-item.selected-pay { border-color: #0d9488; box-shadow: 0 6px 18px rgba(13, 148, 136, 0.08); }
+        .cart-item:last-child { margin-bottom: 0; }
+        .cart-thumb { width: 145px; height: 112px; border-radius: 12px; object-fit: cover; background: #f1f5f9; }
+        .cart-badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 999px; }
+        .badge-cruise { background: #ccfbf1; color: #0f766e; }
+        .badge-hotel { background: #fef3c7; color: #b45309; }
+        .qty-box { display: inline-flex; align-items: center; border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden; background: #fff; }
+        .qty-box button { width: 28px; height: 28px; border: none; background: #f8fafc; color: #0f172a; font-weight: 700; cursor: pointer; }
+        .qty-box button:hover { background: #e2e8f0; }
+        .qty-box span { min-width: 30px; text-align: center; font-weight: 700; font-size: 13.5px; color: #0f172a; }
+        .cabin-subrow {
+            display: flex; justify-content: space-between; align-items: center; gap: 10px;
+            background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px;
+            padding: 10px 14px; margin-top: 8px; flex-wrap: wrap; transition: border-color 0.15s;
+        }
+        .cabin-subrow:hover { border-color: #99f6e4; background: #f0fdfa; }
+        .hotel-edit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; margin-top: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 12px; }
+        .hotel-edit-grid label { display: block; font-size: 11px; color: #64748b; font-weight: 600; margin-bottom: 4px; }
+        .hotel-edit-grid input { width: 100%; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; box-sizing: border-box; }
+        .form-field { margin-bottom: 11px; }
+        .form-field label { display: block; font-size: 12.5px; font-weight: 700; color: #334155; margin-bottom: 4px; }
+        .form-field input, .form-field textarea { width: 100%; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 13.5px; box-sizing: border-box; font-family: inherit; }
+        .summary-line { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; font-size: 14px; color: #334155; }
+        .summary-total { border-top: 2px dashed #cbd5e1; margin-top: 10px; padding-top: 12px; font-size: 18px; font-weight: 800; color: #0f172a; }
+        .btn-primary-full {
+            width: 100%; padding: 14px 16px; border: none; border-radius: 12px;
+            background: linear-gradient(135deg, #0d9488, #0284c7); color: #fff;
+            font-weight: 800; font-size: 15px; cursor: pointer; margin-top: 12px;
+            box-shadow: 0 10px 22px rgba(13, 148, 136, 0.28); transition: transform 0.15s;
+        }
+        .btn-primary-full:hover { transform: translateY(-1px); }
+        .btn-primary-full:disabled { opacity: 0.65; cursor: not-allowed; }
+        /* Voucher Ticket Strip */
+        .voucher-strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; }
+        .voucher-ticket {
+            flex-shrink: 0; border: 1.5px dashed #0d9488; background: #f0fdfa;
+            border-radius: 10px; padding: 6px 10px; cursor: pointer; transition: all 0.15s;
+            font-size: 12px; color: #0f766e;
+        }
+        .voucher-ticket:hover, .voucher-ticket.active { background: #0d9488; color: #ffffff; border-style: solid; }
+        /* Payment Method Chips */
+        .pay-method-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 14px; }
+        .pay-method-chip {
+            border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 8px 6px;
+            text-align: center; cursor: pointer; font-size: 11.5px; font-weight: 700; color: #334155;
+            background: #f8fafc; transition: all 0.15s;
+        }
+        .pay-method-chip.active { border-color: #0d9488; background: #f0fdfa; color: #0f766e; box-shadow: 0 2px 8px rgba(13,148,136,0.14); }
+        /* Comparison Drawer / Card */
+        .compare-studio {
+            display: none; background: #ffffff; border: 2px solid #0d9488; border-radius: 18px;
+            padding: 22px; margin-bottom: 24px; box-shadow: 0 14px 34px rgba(13, 148, 136, 0.14);
+        }
+        .compare-studio.open { display: block; }
+        .compare-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 14px; margin-top: 14px; }
+        .compare-col {
+            border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px; background: #f8fafc;
+            display: flex; flex-direction: column; justify-content: space-between; position: relative;
+        }
+        .compare-col.best-value { border: 2px solid #0d9488; background: #f0fdfa; }
+        .app-icon-sm { width: 16px; height: 16px; object-fit: contain; vertical-align: -3px; display: inline-block; }
+        @media (max-width: 920px) { .cart-layout { grid-template-columns: 1fr; } .wallet-steps { grid-template-columns: 1fr; } }
+        @media (max-width: 560px) { .cart-item { grid-template-columns: 1fr; } .cart-thumb { width: 100%; height: 170px; } }
+    </style>
+</head>
+<body>
+    <header class="main-header"></header>
+
+    <div class="breadcrumbs-container">
+        <div class="container">
+            <ul class="breadcrumbs">
+                <li><a href="/index.html">Trang chủ</a></li>
+                <li class="active">Sổ Hải Trình &amp; Ví Đặt Chỗ</li>
+            </ul>
+        </div>
+    </div>
+
+    <main class="cart-page-wrap">
+        <!-- HERO BANNER PHONG CÁCH SUPER-APP -->
+        <div class="wallet-hero">
+            <div>
+                <div style="display:inline-flex; align-items:center; gap:6px; background:rgba(255,255,255,0.14); padding:4px 12px; border-radius:999px; font-size:12px; font-weight:700; margin-bottom:8px;">
+                    <img src="/images/icons/cruise-yacht.png" class="app-icon-sm" alt=""> <span>VOYAGE WALLET &amp; SMART COMPARE</span>
+                </div>
+                <h1>Sổ Hải Trình &amp; Ví Đặt Chỗ Hợp Nhất</h1>
+                <p>Lên kế hoạch cabin du thuyền &amp; khách sạn Hạ Long, so sánh chi phí từng hạng phòng và thanh toán 1 chạm chuẩn Super-App.</p>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <a href="/search.html" style="padding:10px 15px; border-radius:10px; text-decoration:none; background:rgba(255,255,255,0.14); border:1px solid rgba(255,255,255,0.3); color:#fff; font-weight:700; font-size:13.5px; display:inline-flex; align-items:center; gap:6px;"><img src="/images/icons/plus.png" class="app-icon-sm" alt=""> Thêm Du Thuyền</a>
+                <a href="/hotels.html" style="padding:10px 15px; border-radius:10px; text-decoration:none; background:#f59e0b; color:#fff; font-weight:700; font-size:13.5px; display:inline-flex; align-items:center; gap:6px;"><img src="/images/icons/plus.png" class="app-icon-sm" alt=""> Thêm Khách Sạn</a>
+                <button type="button" id="btnToggleCompareStudio" style="padding:10px 15px; border-radius:10px; border:1px solid #5eead4; background:#0d9488; color:#fff; font-weight:700; font-size:13.5px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;"><img src="/images/icons/revenue-chart.png" class="app-icon-sm" alt=""> So Sánh Hạng Phòng &amp; Chi Phí</button>
+            </div>
+        </div>
+
+        <div class="wallet-steps">
+            <div class="wallet-step active">
+                <span class="wallet-step-num">1</span>
+                <div>
+                    <div style="font-weight:700; color:#0f172a;">Chọn &amp; So Sánh Hạng Phòng</div>
+                    <div style="font-size:11.5px; color:#64748b;">Tùy chỉnh số lượng cabin/phòng &amp; so sánh</div>
+                </div>
+            </div>
+            <div class="wallet-step active">
+                <span class="wallet-step-num">2</span>
+                <div>
+                    <div style="font-weight:700; color:#0f172a;">Áp Ví Voucher &amp; Chế Độ Trả</div>
+                    <div style="font-size:11.5px; color:#64748b;">Chọn mã giảm giá 1 chạm hoặc Đặt cọc 50%</div>
+                </div>
+            </div>
+            <div class="wallet-step">
+                <span class="wallet-step-num" style="background:#0284c7;">3</span>
+                <div>
+                    <div style="font-weight:700; color:#0f172a;">Xác Nhận &amp; Cổng Thanh Toán</div>
+                    <div style="font-size:11.5px; color:#64748b;">VietQR 24/7, VNPay Nội địa hoặc PayPal Quốc tế</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- STUDIO SO SÁNH TRỰC QUAN -->
+        <section id="compareStudioCard" class="compare-studio">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding-bottom:12px; border-bottom:1px solid #e2e8f0;">
+                <div>
+                    <h3 style="margin:0; color:#0f172a; font-size:1.2rem; display:flex; align-items:center; gap:8px;"><img src="/images/icons/revenue-chart.png" class="app-icon-sm" alt=""> Bảng So Sánh Trực Quan Các Phương Án &amp; Hạng Phòng Đang Chọn</h3>
+                    <div style="font-size:12.5px; color:#64748b; margin-top:2px;">Phân tích đơn giá/phòng, sức chứa, tỷ trọng ngân sách và gợi ý lựa chọn tối ưu nhất cho đoàn của bạn.</div>
+                </div>
+                <button type="button" id="btnCloseCompareStudio" style="padding:6px 12px; border-radius:8px; border:1px solid #cbd5e1; background:#f8fafc; font-weight:700; cursor:pointer;">Đóng bảng so sánh</button>
+            </div>
+            <div id="compareStudioGrid" class="compare-grid"></div>
+        </section>
+
+        <!-- TRẠNG THÁI SỔ TRỐNG -->
+        <div id="cartEmptyBox" class="cart-card" style="display:none; text-align:center; padding:52px 24px;">
+            <img src="/images/icons/cruise-yacht.png" alt="Sổ hải trình trống" style="width:64px; height:64px; object-fit:contain; opacity:0.85; margin-bottom:12px;">
+            <h2 style="margin:0 0 8px; color:#0f172a;">Sổ Hải Trình của bạn đang trống</h2>
+            <p style="margin:0 0 22px; color:#64748b;">Hãy lưu các hạng cabin du thuyền hoặc phòng khách sạn Vịnh Hạ Long để so sánh giá và thanh toán hợp nhất.</p>
+            <div style="display:flex; justify-content:center; gap:12px; flex-wrap:wrap;">
+                <a href="/search.html" style="padding:11px 22px; border-radius:10px; background:#0d9488; color:#fff; text-decoration:none; font-weight:700;">Khám Phá Du Thuyền 5 Sao</a>
+                <a href="/hotels.html" style="padding:11px 22px; border-radius:10px; background:#f59e0b; color:#fff; text-decoration:none; font-weight:700;">Chọn Khách Sạn Hạ Long</a>
+            </div>
+        </div>
+
+        <!-- BỐ CỤC CHÍNH -->
+        <div id="cartLayoutBox" class="cart-layout" style="display:none;">
+            <div class="cart-card">
+                <div class="toolbar-row">
+                    <label style="display:inline-flex; align-items:center; gap:8px; font-weight:700; color:#0f172a; cursor:pointer; font-size:14px;">
+                        <input type="checkbox" id="chkSelectAllCart" checked style="width:17px; height:17px; accent-color:#0d9488;">
+                        <span>Chọn thanh toán tất cả (<span id="lblSelectedItemsCount">0</span> mục)</span>
+                    </label>
+                    <div style="display:flex; gap:8px; align-items:center;">
+                        <button type="button" id="btnOpenCompareInline" style="padding:6px 12px; border-radius:8px; border:1px solid #0d9488; background:#f0fdfa; color:#0f766e; font-size:12.5px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px;"><img src="/images/icons/revenue-chart.png" class="app-icon-sm" alt=""> So sánh chi tiết</button>
+                        <button type="button" id="btnClearCart" style="padding:6px 12px; border-radius:8px; border:1px solid #fecaca; background:#fef2f2; color:#dc2626; font-size:12.5px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px;"><img src="/images/icons/delete-trash.png" class="app-icon-sm" alt=""> Làm trống sổ</button>
+                    </div>
+                </div>
+                <div id="cartItemsList"></div>
+            </div>
+
+            <!-- CỘT PHẢI: VÍ THANH TOÁN THÔNG MINH -->
+            <aside class="cart-card" style="position:sticky; top:96px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                    <h3 style="margin:0; color:#0f172a; font-size:1.18rem; display:flex; align-items:center; gap:6px;"><img src="/images/icons/credit-card.png" class="app-icon-sm" alt=""> Ví Thanh Toán &amp; Ưu Đãi</h3>
+                    <span style="font-size:11px; font-weight:700; background:#dcfce7; color:#166534; padding:3px 9px; border-radius:999px; display:inline-flex; align-items:center; gap:4px;"><img src="/images/icons/success.png" class="app-icon-sm" alt=""> Bảo mật SSL</span>
+                </div>
+
+                <!-- KHO VOUCHER 1 CHẠM -->
+                <div style="font-size:12px; font-weight:700; color:#475569; margin-bottom:6px; display:flex; align-items:center; gap:6px;"><img src="/images/icons/special-offer.png" class="app-icon-sm" alt=""> Chạm để chọn nhanh Voucher đang mở:</div>
+                <div id="walletVoucherTickets" class="voucher-strip">
+                    <span style="font-size:12px; color:#94a3b8;">Đang tải kho mã ưu đãi...</span>
+                </div>
+
+                <div style="display:flex; gap:8px; margin-bottom:8px;">
+                    <input type="text" id="cartPromoInput" placeholder="Hoặc nhập mã ưu đãi..." style="flex:1; padding:9px 12px; border:1px solid #cbd5e1; border-radius:10px; text-transform:uppercase; font-weight:700; font-size:13px;">
+                    <button type="button" id="btnApplyCartPromo" style="padding:9px 14px; border:none; border-radius:10px; background:#0f172a; color:#fff; font-weight:700; cursor:pointer;">Áp dụng</button>
+                </div>
+                <div id="cartPromoStatus" style="font-size:12.5px; margin-bottom:10px;"></div>
+
+                <!-- CHẾ ĐỘ THANH TOÁN (100% HOẶC ĐẶT CỌC 50%) -->
+                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:10px 12px; margin-bottom:12px;">
+                    <div style="font-size:11.5px; font-weight:700; color:#475569; margin-bottom:6px;">CHẾ ĐỘ THANH TOÁN KỲ NGHỈ:</div>
+                    <label style="display:flex; justify-content:space-between; align-items:center; font-size:13px; font-weight:600; color:#0f172a; cursor:pointer; margin-bottom:5px;">
+                        <span><input type="radio" name="walletPayPlan" value="full" checked style="accent-color:#0d9488;"> Thanh toán trọn gói 100%</span>
+                        <span style="font-size:11px; color:#0d9488; font-weight:700;">Xác nhận vé ngay</span>
+                    </label>
+                    <label style="display:flex; justify-content:space-between; align-items:center; font-size:13px; font-weight:600; color:#0f172a; cursor:pointer;">
+                        <span><input type="radio" name="walletPayPlan" value="deposit" style="accent-color:#0d9488;"> Đặt cọc giữ chỗ trước 50%</span>
+                        <span style="font-size:11px; color:#0284c7; font-weight:700;">Linh hoạt dòng tiền</span>
+                    </label>
+                </div>
+
+                <!-- CHỌN CỔNG THANH TOÁN -->
+                <div style="font-size:11.5px; font-weight:700; color:#475569;">CỔNG THANH TOÁN ƯU TIÊN:</div>
+                <div class="pay-method-grid" id="walletGatewayGrid">
+                    <div class="pay-method-chip active" data-gw="VietQR"><img src="/images/icons/vietqr.png" class="app-icon-sm" alt=""> VietQR 24/7</div>
+                    <div class="pay-method-chip" data-gw="VNPAY"><img src="/images/icons/vnpay.png" class="app-icon-sm" alt=""> Cổng VNPay</div>
+                    <div class="pay-method-chip" data-gw="PayPal"><img src="/images/icons/paypal.png" class="app-icon-sm" alt=""> PayPal / Visa</div>
+                </div>
+
+                <!-- BẢNG TÍNH CHI TIẾT -->
+                <div class="summary-line">
+                    <span>Tạm tính (<span id="sumCount">0</span> phòng/cabin đã chọn)</span>
+                    <strong id="sumRawPrice">0 đ</strong>
+                </div>
+                <div class="summary-line" style="font-size:12.5px; color:#64748b;">
+                    <span>Thuế VAT &amp; Phí bảo hiểm cảng vụ</span>
+                    <span style="color:#16a34a; font-weight:700;">Đã bao gồm (0 đ)</span>
+                </div>
+                <div class="summary-line" id="sumDiscountRow" style="display:none; color:#059669;">
+                    <span>Voucher (<span id="sumPromoLabel"></span>)</span>
+                    <strong id="sumDiscountVal">-0 đ</strong>
+                </div>
+                <div class="summary-line summary-total">
+                    <span>Tổng giá trị đơn</span>
+                    <div style="text-align:right;">
+                        <div id="sumFinalPrice" style="color:#0d9488;">0 đ</div>
+                        <div id="sumUsdPrice" style="font-size:11.5px; font-weight:600; color:#64748b;">≈ $0 USD</div>
+                    </div>
+                </div>
+                <div class="summary-line" id="sumDepositRow" style="display:none; background:#e0f2fe; color:#0369a1; padding:8px 10px; border-radius:8px; margin-top:8px; font-weight:700; font-size:13.5px;">
+                    <span>Cần thanh toán đợt này (Cọc 50%)</span>
+                    <strong id="sumDepositNowVal">0 đ</strong>
+                </div>
+
+                <hr style="border:none; border-top:1px solid #e2e8f0; margin:14px 0;">
+
+                <div class="form-field">
+                    <label for="cartContactName">Họ và tên hành khách đại diện *</label>
+                    <input type="text" id="cartContactName" placeholder="Nguyễn Văn A">
+                </div>
+                <div class="form-field">
+                    <label for="cartContactPhone">Số điện thoại nhận vé điện tử *</label>
+                    <input type="tel" id="cartContactPhone" placeholder="09xx xxx xxx">
+                </div>
+                <div class="form-field">
+                    <label for="cartContactEmail">Email nhận xác nhận &amp; Hóa đơn *</label>
+                    <input type="email" id="cartContactEmail" placeholder="email@domain.com">
+                </div>
+                <div class="form-field">
+                    <label for="cartNote">Yêu cầu đặc biệt cho chuyến đi</label>
+                    <textarea id="cartNote" rows="2" placeholder="Yêu cầu ăn kiêng, trang trí kỷ niệm, tầng cao, xe đưa đón..."></textarea>
+                </div>
+
+                <div id="cartCheckoutError" style="display:none; background:#fef2f2; border:1px solid #fecaca; color:#b91c1c; padding:10px 12px; border-radius:10px; font-size:13px; margin-bottom:8px;"></div>
+
+                <button type="button" id="btnCheckoutCart" class="btn-primary-full">
+                    Xác Nhận &amp; Chuyển Tới Cổng Thanh Toán →
+                </button>
+            </aside>
+        </div>
+    </main>
+
+    <footer class="main-footer"></footer>
+
+    <script src="/js/lottie.min.js"></script>
+    <script src="/js/effects.js"></script>
+    <script src="/js/popup.js"></script>
+    <script src="/js/cart.js"></script>
+    <script src="/js/navigation.js"></script>
+    <script>
+        // @ts-nocheck
+        (function () {
+            let appliedPromo = null;
+            let selectedItemIds = new Set();
+            let preferredGateway = 'VietQR';
+            let activePromosList = [];
+
+            function formatVnd(amount) {
+                return new Intl.NumberFormat('vi-VN').format(Math.round(Number(amount) || 0)) + ' đ';
+            }
+
+            function safeCabinName(c, idx) {
+                if (c && c.cabinName && String(c.cabinName) !== 'undefined' && String(c.cabinName).trim() !== '') {
+                    return c.cabinName;
+                }
+                if (c && c.name && String(c.name) !== 'undefined') {
+                    return c.name;
+                }
+                return `Hạng Cabin Cao Cấp #${idx + 1}`;
+            }
+
+            function getSelectedItems() {
+                const all = window.DtvCart.getItems();
+                if (selectedItemIds.size === 0) return all;
+                return all.filter(it => selectedItemIds.has(it.id));
+            }
+
+            function renderSummary() {
+                const allItems = window.DtvCart.getItems();
+                const activeItems = allItems.filter(it => selectedItemIds.has(it.id));
+                const rawTotal = activeItems.reduce((sum, it) => sum + window.DtvCart.computeItemSubtotal(it), 0);
+                const count = activeItems.reduce((sum, it) => sum + Math.max(1, Number(it.quantity) || 1), 0);
+
+                const lblSel = document.getElementById('lblSelectedItemsCount');
+                if (lblSel) lblSel.textContent = String(activeItems.length);
+
+                let discount = 0;
+                const discountRow = document.getElementById('sumDiscountRow');
+                if (appliedPromo && appliedPromo.discountPercent > 0 && rawTotal > 0) {
+                    discount = Math.round(rawTotal * appliedPromo.discountPercent / 100);
+                    discountRow.style.display = 'flex';
+                    document.getElementById('sumPromoLabel').textContent = `${appliedPromo.code} (-${appliedPromo.discountPercent}%)`;
+                    document.getElementById('sumDiscountVal').textContent = '-' + formatVnd(discount);
+                } else {
+                    discountRow.style.display = 'none';
+                }
+
+                const finalVnd = Math.max(0, rawTotal - discount);
+                const usdEst = (finalVnd / 25400).toFixed(2);
+                const payPlanEl = document.querySelector('input[name="walletPayPlan"]:checked');
+                const isDeposit = payPlanEl && payPlanEl.value === 'deposit';
+
+                document.getElementById('sumCount').textContent = String(count);
+                document.getElementById('sumRawPrice').textContent = formatVnd(rawTotal);
+                document.getElementById('sumFinalPrice').textContent = formatVnd(finalVnd);
+                const usdEl = document.getElementById('sumUsdPrice');
+                if (usdEl) usdEl.textContent = `≈ $${usdEst} USD (Tỷ giá tham khảo)`;
+
+                const depRow = document.getElementById('sumDepositRow');
+                const depVal = document.getElementById('sumDepositNowVal');
+                if (depRow && depVal) {
+                    if (isDeposit && finalVnd > 0) {
+                        depRow.style.display = 'flex';
+                        depVal.textContent = formatVnd(Math.round(finalVnd * 0.5));
+                    } else {
+                        depRow.style.display = 'none';
+                    }
+                }
+            }
+
+            function renderComparisonStudio() {
+                const grid = document.getElementById('compareStudioGrid');
+                if (!grid) return;
+                const items = window.DtvCart.getItems();
+                if (!items.length) {
+                    grid.innerHTML = '<p style="color:#64748b;">Chưa có mục nào trong Sổ Hải Trình để so sánh.</p>';
+                    return;
+                }
+
+                // Tạo danh sách các phương án so sánh:
+                // Nếu chỉ có 1 du thuyền nhưng có nhiều hạng cabin, tách từng hạng cabin ra để khách dễ so sánh trực tiếp!
+                let options = [];
+                if (items.length === 1 && items[0].type === 'cruise' && Array.isArray(items[0].cabins) && items[0].cabins.length > 1) {
+                    const parent = items[0];
+                    options = parent.cabins.map((c, idx) => ({
+                        mode: 'cabin',
+                        itemId: parent.id,
+                        cabinTypeId: c.cabinTypeId,
+                        badge: `Hạng Cabin #${idx + 1}`,
+                        title: safeCabinName(c, idx),
+                        parentName: parent.name,
+                        schedule: parent.subtitle,
+                        unitPrice: Number(c.price) || 0,
+                        quantity: Number(c.quantity) || 1,
+                        subtotal: (Number(c.price) || 0) * (Number(c.quantity) || 1),
+                        perPerson: Math.round((Number(c.price) || 0) / 2)
+                    }));
+                } else {
+                    options = items.map(it => {
+                        const sub = window.DtvCart.computeItemSubtotal(it);
+                        const guests = Math.max(1, Number(it.numberOfGuests) || 2);
+                        const roomDesc = it.type === 'hotel'
+                            ? `${it.subtitle} (${it.quantity} phòng)`
+                            : (it.cabins || []).map((c, i) => `${safeCabinName(c, i)} ×${c.quantity}`).join(', ');
+                        return {
+                            mode: 'item',
+                            itemId: it.id,
+                            badge: it.type === 'hotel' ? 'Khách Sạn Hạ Long' : 'Du Thuyền Vịnh',
+                            title: it.name,
+                            parentName: roomDesc,
+                            schedule: it.type === 'hotel' ? `${it.checkInDate} → ${it.checkOutDate}` : it.subtitle,
+                            unitPrice: sub,
+                            quantity: it.quantity,
+                            subtotal: sub,
+                            perPerson: Math.round(sub / guests)
+                        };
+                    });
+                }
+
+                const minPerPerson = Math.min(...options.map(o => o.perPerson || Infinity));
+                const maxSubtotal = Math.max(...options.map(o => o.subtotal || 0));
+
+                grid.innerHTML = options.map(opt => {
+                    const isBestCost = opt.perPerson === minPerPerson;
+                    const isLuxury = !isBestCost && opt.subtotal === maxSubtotal;
+                    return `
+                        <div class="compare-col ${isBestCost ? 'best-value' : ''}">
+                            <div>
+                                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px;">
+                                    <span class="cart-badge ${opt.badge.includes('Khách Sạn') ? 'badge-hotel' : 'badge-cruise'}">${opt.badge}</span>
+                                    ${isBestCost ? '<span style="font-size:11px;font-weight:800;color:#0f766e;"><img src="/images/icons/star-filled.png" class="app-icon-sm" alt=""> Tối ưu chi phí nhất</span>' : (isLuxury ? '<span style="font-size:11px;font-weight:800;color:#b45309;"><img src="/images/icons/admin-crown.png" class="app-icon-sm" alt=""> Hạng Thượng Lưu</span>' : '')}
+                                </div>
+                                <h4 style="margin:0 0 4px; font-size:1.05rem; color:#0f172a;">${opt.title}</h4>
+                                <div style="font-size:12.5px; color:#475569; margin-bottom:8px;">${opt.parentName}</div>
+                                <div style="font-size:12px; color:#64748b; border-top:1px dashed #cbd5e1; padding-top:8px;">
+                                    <div><img src="/images/icons/departure-calendar.png" class="app-icon-sm" alt=""> <strong>Lịch trình:</strong> ${opt.schedule}</div>
+                                    <div style="margin-top:4px;"><img src="/images/icons/users.png" class="app-icon-sm" alt=""> <strong>Chi phí TB / khách:</strong> <span style="color:#0f766e;font-weight:700;">~${formatVnd(opt.perPerson)}</span></div>
+                                </div>
+                            </div>
+                            <div style="margin-top:12px; padding-top:10px; border-top:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
+                                <div>
+                                    <div style="font-size:11px; color:#64748b;">Thành tiền</div>
+                                    <strong style="font-size:15px; color:#0d9488;">${formatVnd(opt.subtotal)}</strong>
+                                </div>
+                                ${opt.mode === 'cabin'
+                                    ? `<button type="button" class="btn-keep-only-cabin" data-id="${opt.itemId}" data-cabin="${opt.cabinTypeId}" style="padding:6px 10px; border-radius:8px; border:1px solid #0d9488; background:#fff; color:#0f766e; font-size:11.5px; font-weight:700; cursor:pointer;">Chỉ giữ hạng này</button>`
+                                    : `<button type="button" class="btn-keep-only-item" data-id="${opt.itemId}" data-id="${opt.itemId}" style="padding:6px 10px; border-radius:8px; border:1px solid #0d9488; background:#fff; color:#0f766e; font-size:11.5px; font-weight:700; cursor:pointer;">Chỉ chọn mục này</button>`
+                                }
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            function renderCart() {
+                const items = window.DtvCart.getItems();
+                const emptyBox = document.getElementById('cartEmptyBox');
+                const layoutBox = document.getElementById('cartLayoutBox');
+                const listEl = document.getElementById('cartItemsList');
+
+                if (!items.length) {
+                    emptyBox.style.display = 'block';
+                    layoutBox.style.display = 'none';
+                    document.getElementById('compareStudioCard')?.classList.remove('open');
+                    return;
+                }
+
+                // Khởi tạo chọn tất cả nếu chưa có
+                const currentIds = new Set(items.map(x => x.id));
+                selectedItemIds.forEach(id => { if (!currentIds.has(id)) selectedItemIds.delete(id); });
+                if (selectedItemIds.size === 0) {
+                    items.forEach(x => selectedItemIds.add(x.id));
+                }
+
+                emptyBox.style.display = 'none';
+                layoutBox.style.display = 'grid';
+
+                const grandTotal = Math.max(1, window.DtvCart.totalPrice());
+
+                listEl.innerHTML = items.map(item => {
+                    const subtotal = window.DtvCart.computeItemSubtotal(item);
+                    const isChecked = selectedItemIds.has(item.id);
+                    const maxGuests = window.DtvCart.computeMaxGuests ? window.DtvCart.computeMaxGuests(item) : (Math.max(1, Number(item.quantity) || 1) * 2);
+                    const guests = Math.min(maxGuests, Math.max(1, Number(item.numberOfGuests) || 2));
+                    const perGuest = Math.round(subtotal / guests);
+
+                    if (item.type === 'hotel') {
+                        const nights = window.DtvCart.computeNights(item.checkInDate, item.checkOutDate);
+                        const occPerRoom = Math.max(1, Number(item.maxOccupancyPerRoom) || 2);
+                        return `
+                            <div class="cart-item ${isChecked ? 'selected-pay' : ''}" data-id="${item.id}">
+                                <img src="${item.thumbnailUrl || '/images/default-cruise.jpg'}" alt="${item.name}" class="cart-thumb" onerror="this.src='/images/default-cruise.jpg'">
+                                <div>
+                                    <div style="display:flex; justify-content:space-between; gap:10px; align-items:flex-start;">
+                                        <div>
+                                            <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+                                                <input type="checkbox" class="chk-cart-item" data-id="${item.id}" ${isChecked ? 'checked' : ''} style="width:16px; height:16px; accent-color:#0d9488; cursor:pointer;">
+                                                <span class="cart-badge badge-hotel">Khách Sạn Hạ Long</span>
+                                            </div>
+                                            <h3 style="margin:0 0 4px; font-size:1.12rem;"><a href="${item.seoUrl}" style="color:#0f172a; text-decoration:none;">${item.name}</a></h3>
+                                            <div style="color:#475569; font-size:13.5px;">Hạng phòng: <strong>${item.subtitle || 'Phòng tiêu chuẩn'}</strong> (${formatVnd(item.unitPrice)}/đêm × ${nights} đêm • Tối đa ${occPerRoom} khách/phòng)</div>
+                                        </div>
+                                        <button type="button" class="btn-remove-item" data-id="${item.id}" style="background:#fef2f2;border:1px solid #fecaca;padding:4px 10px;border-radius:8px;color:#dc2626;font-weight:700;font-size:12px;cursor:pointer;">Xóa</button>
+                                    </div>
+                                    <div class="hotel-edit-grid">
+                                        <div>
+                                            <label>Ngày nhận phòng</label>
+                                            <input type="date" class="inp-hotel-checkin" data-id="${item.id}" value="${item.checkInDate || ''}">
+                                        </div>
+                                        <div>
+                                            <label>Ngày trả phòng</label>
+                                            <input type="date" class="inp-hotel-checkout" data-id="${item.id}" value="${item.checkOutDate || ''}">
+                                        </div>
+                                        <div>
+                                            <label>Số phòng</label>
+                                            <div class="qty-box">
+                                                <button type="button" class="btn-hotel-qty" data-id="${item.id}" data-delta="-1">-</button>
+                                                <span>${item.quantity}</span>
+                                                <button type="button" class="btn-hotel-qty" data-id="${item.id}" data-delta="1">+</button>
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <label>Số khách (Tối đa ${maxGuests})</label>
+                                            <div class="qty-box">
+                                                <button type="button" class="btn-guests-qty" data-id="${item.id}" data-delta="-1">-</button>
+                                                <span>${guests}</span>
+                                                <button type="button" class="btn-guests-qty" data-id="${item.id}" data-delta="1" ${guests >= maxGuests ? 'style="opacity:0.45;" title="Đã đạt tối đa sức chứa các phòng đã chọn"' : ''}>+</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; flex-wrap:wrap; gap:8px;">
+                                        <span style="font-size:12px; color:#64748b;">Chi phí ước tính (${guests}/${maxGuests} khách): <strong>~${formatVnd(perGuest)} / khách</strong></span>
+                                        <span style="font-weight:800; font-size:15px; color:#0d9488;">Thành tiền: ${formatVnd(subtotal)}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    }
+
+                    // Cruise item
+                    const cabinsHtml = (item.cabins || []).map((c, idx) => {
+                        const cName = safeCabinName(c, idx);
+                        const cTotal = (Number(c.price) || 0) * (Number(c.quantity) || 1);
+                        const cOcc = Math.max(1, Number(c.maxOccupancy) || 2);
+                        const sharePct = Math.min(100, Math.round((cTotal / Math.max(1, subtotal)) * 100));
+                        return `
+                        <div class="cabin-subrow">
+                            <div style="flex:1; min-width:180px;">
+                                <div style="display:flex; align-items:center; gap:8px;">
+                                    <strong style="color:#0f172a; font-size:14px;"><img src="/images/icons/cabin-bed.png" class="app-icon-sm" alt=""> ${cName}</strong>
+                                    <span style="font-size:11px; background:#e0f2fe; color:#0369a1; padding:2px 7px; border-radius:999px; font-weight:700;">Tối đa ${cOcc} khách/phòng • ${sharePct}% ngân sách</span>
+                                </div>
+                                <div style="font-size:12.5px; color:#64748b; margin-top:2px;">Đơn giá: <strong>${formatVnd(c.price)}</strong> / cabin (~${formatVnd(Math.round((Number(c.price) || 0) / cOcc))}/khách)</div>
+                            </div>
+                            <div style="display:flex; align-items:center; gap:10px;">
+                                <div class="qty-box">
+                                    <button type="button" class="btn-cabin-qty" data-id="${item.id}" data-cabin="${c.cabinTypeId}" data-delta="-1">-</button>
+                                    <span>${c.quantity}</span>
+                                    <button type="button" class="btn-cabin-qty" data-id="${item.id}" data-cabin="${c.cabinTypeId}" data-delta="1">+</button>
+                                </div>
+                                <strong style="min-width:105px; text-align:right; color:#0f172a;">${formatVnd(cTotal)}</strong>
+                            </div>
+                        </div>
+                        `;
+                    }).join('');
+
+                    return `
+                        <div class="cart-item ${isChecked ? 'selected-pay' : ''}" data-id="${item.id}">
+                            <img src="${item.thumbnailUrl || '/images/default-cruise.jpg'}" alt="${item.name}" class="cart-thumb" onerror="this.src='/images/default-cruise.jpg'">
+                            <div>
+                                <div style="display:flex; justify-content:space-between; gap:10px; align-items:flex-start;">
+                                    <div>
+                                        <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+                                            <input type="checkbox" class="chk-cart-item" data-id="${item.id}" ${isChecked ? 'checked' : ''} style="width:16px; height:16px; accent-color:#0d9488; cursor:pointer;">
+                                            <span class="cart-badge badge-cruise">Du Thuyền Vịnh</span>
+                                        </div>
+                                        <h3 style="margin:0 0 4px; font-size:1.12rem;"><a href="${item.seoUrl}" style="color:#0f172a; text-decoration:none;">${item.name}</a></h3>
+                                        <div style="color:#475569; font-size:13.5px;">Lịch trình: <strong>${item.subtitle}</strong></div>
+                                    </div>
+                                    <button type="button" class="btn-remove-item" data-id="${item.id}" style="background:#fef2f2;border:1px solid #fecaca;padding:4px 10px;border-radius:8px;color:#dc2626;font-weight:700;font-size:12px;cursor:pointer;">Xóa</button>
+                                </div>
+                                <div style="margin-top:8px; display:flex; align-items:center; gap:10px; font-size:13px; flex-wrap:wrap;">
+                                    <span style="color:#64748b; font-weight:600;"><img src="/images/icons/users.png" class="app-icon-sm" alt=""> Số khách đi cùng:</span>
+                                    <div class="qty-box">
+                                        <button type="button" class="btn-guests-qty" data-id="${item.id}" data-delta="-1">-</button>
+                                        <span>${guests}</span>
+                                        <button type="button" class="btn-guests-qty" data-id="${item.id}" data-delta="1" ${guests >= maxGuests ? 'style="opacity:0.45;" title="Đã đạt tối đa sức chứa các phòng đã chọn"' : ''}>+</button>
+                                    </div>
+                                    <span style="font-size:11.5px; color:#0f766e; background:#f0fdfa; border:1px solid #99f6e4; padding:2px 8px; border-radius:999px; font-weight:700;">Tối đa ${maxGuests} khách (${item.quantity} phòng đã chọn)</span>
+                                </div>
+                                ${cabinsHtml}
+                                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px; flex-wrap:wrap; gap:8px;">
+                                    <span style="font-size:12px; color:#64748b;">Bình quân đoàn (${guests}/${maxGuests} khách): <strong>~${formatVnd(perGuest)} / khách</strong></span>
+                                    <span style="font-weight:800; font-size:15.5px; color:#0d9488;">Thành tiền: ${formatVnd(subtotal)}</span>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                renderSummary();
+                renderComparisonStudio();
+            }
+
+            async function loadWalletVouchers() {
+                const strip = document.getElementById('walletVoucherTickets');
+                if (!strip) return;
+                try {
+                    const res = await fetch('/api/Promotions/Active');
+                    if (!res.ok) throw new Error();
+                    activePromosList = await res.json();
+                    if (!Array.isArray(activePromosList) || !activePromosList.length) {
+                        strip.innerHTML = '<span style="font-size:12px; color:#64748b;">Hiện chưa có voucher công khai.</span>';
+                        return;
+                    }
+                    strip.innerHTML = activePromosList.slice(0, 6).map(p => `
+                        <button type="button" class="voucher-ticket" data-code="${p.code}" data-pct="${p.discountPercent}">
+                            <strong><img src="/images/icons/voucher.png" class="app-icon-sm" alt=""> ${p.code}</strong> &bull; Giảm ${p.discountPercent}%
+                        </button>
+                    `).join('');
+
+                    strip.querySelectorAll('.voucher-ticket').forEach(btn => {
+                        btn.addEventListener('click', () => {
+                            const code = btn.getAttribute('data-code');
+                            document.getElementById('cartPromoInput').value = code;
+                            document.getElementById('btnApplyCartPromo').click();
+                            strip.querySelectorAll('.voucher-ticket').forEach(b => b.classList.remove('active'));
+                            btn.classList.add('active');
+                        });
+                    });
+                } catch {
+                    strip.innerHTML = '<span style="font-size:12px; color:#64748b;">Nhập mã ưu đãi bên dưới nếu có.</span>';
+                }
+            }
+
+            async function prefillContact() {
+                const token = localStorage.getItem('auth_token');
+                if (!token || token === 'null') return;
+                try {
+                    const res = await fetch('/api/Account/profile', {
+                        headers: { 'Authorization': 'Bearer ' + token }
+                    });
+                    if (!res.ok) return;
+                    const u = await res.json();
+                    const n = document.getElementById('cartContactName');
+                    const p = document.getElementById('cartContactPhone');
+                    const e = document.getElementById('cartContactEmail');
+                    if (n && !n.value) n.value = u.fullName || '';
+                    if (p && !p.value) p.value = u.phoneNumber || '';
+                    if (e && !e.value) e.value = u.email || '';
+                } catch {}
+            }
+
+            document.addEventListener('DOMContentLoaded', async () => {
+                if (window.DtvCart && typeof window.DtvCart.healMissingCabinNames === 'function') {
+                    await window.DtvCart.healMissingCabinNames();
+                }
+                renderCart();
+                prefillContact();
+                loadWalletVouchers();
+
+                window.addEventListener('dtv:cart-updated', () => renderCart());
+
+                const toggleCompare = () => {
+                    const card = document.getElementById('compareStudioCard');
+                    if (!card) return;
+                    card.classList.toggle('open');
+                    if (card.classList.contains('open')) {
+                        renderComparisonStudio();
+                        card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    }
+                };
+                document.getElementById('btnToggleCompareStudio')?.addEventListener('click', toggleCompare);
+                document.getElementById('btnOpenCompareInline')?.addEventListener('click', toggleCompare);
+                document.getElementById('btnCloseCompareStudio')?.addEventListener('click', () => {
+                    document.getElementById('compareStudioCard')?.classList.remove('open');
+                });
+
+                document.getElementById('compareStudioGrid')?.addEventListener('click', (e) => {
+                    const t = e.target;
+                    if (!t) return;
+                    if (t.classList.contains('btn-keep-only-cabin')) {
+                        const itemId = t.getAttribute('data-id');
+                        const keepCabinId = Number(t.getAttribute('data-cabin'));
+                        const item = window.DtvCart.getItems().find(x => x.id === itemId);
+                        if (item && Array.isArray(item.cabins)) {
+                            const kept = item.cabins.filter(c => Number(c.cabinTypeId) === keepCabinId);
+                            if (kept.length) {
+                                window.DtvCart.updateItem(itemId, { cabins: kept });
+                                renderCart();
+                            }
+                        }
+                    } else if (t.classList.contains('btn-keep-only-item')) {
+                        const keepId = t.getAttribute('data-id');
+                        selectedItemIds = new Set([keepId]);
+                        renderCart();
+                    }
+                });
+
+                document.getElementById('chkSelectAllCart')?.addEventListener('change', (e) => {
+                    const checked = e.target.checked;
+                    const items = window.DtvCart.getItems();
+                    if (checked) items.forEach(x => selectedItemIds.add(x.id));
+                    else selectedItemIds.clear();
+                    renderCart();
+                });
+
+                document.querySelectorAll('input[name="walletPayPlan"]').forEach(r => {
+                    r.addEventListener('change', renderSummary);
+                });
+
+                document.querySelectorAll('#walletGatewayGrid .pay-method-chip').forEach(chip => {
+                    chip.addEventListener('click', () => {
+                        document.querySelectorAll('#walletGatewayGrid .pay-method-chip').forEach(c => c.classList.remove('active'));
+                        chip.classList.add('active');
+                        preferredGateway = chip.getAttribute('data-gw') || 'VIETQR';
+                    });
+                });
+
+                const listEl = document.getElementById('cartItemsList');
+                listEl.addEventListener('click', (e) => {
+                    const target = e.target;
+                    if (!target) return;
+
+                    if (target.classList.contains('btn-remove-item')) {
+                        const id = target.getAttribute('data-id');
+                        selectedItemIds.delete(id);
+                        window.DtvCart.removeItem(id);
+                        renderCart();
+                    } else if (target.classList.contains('btn-cabin-qty')) {
+                        const id = target.getAttribute('data-id');
+                        const cabinId = Number(target.getAttribute('data-cabin'));
+                        const delta = Number(target.getAttribute('data-delta'));
+                        window.DtvCart.updateCruiseCabinQty(id, cabinId, delta, false);
+                        renderCart();
+                    } else if (target.classList.contains('btn-hotel-qty')) {
+                        const id = target.getAttribute('data-id');
+                        const delta = Number(target.getAttribute('data-delta'));
+                        const item = window.DtvCart.getItems().find(x => x.id === id);
+                        if (item) {
+                            const nextQty = item.quantity + delta;
+                            if (nextQty <= 0) window.DtvCart.removeItem(id);
+                            else window.DtvCart.updateItem(id, { quantity: nextQty });
+                            renderCart();
+                        }
+                    } else if (target.classList.contains('btn-guests-qty')) {
+                        const id = target.getAttribute('data-id');
+                        const delta = Number(target.getAttribute('data-delta'));
+                        const item = window.DtvCart.getItems().find(x => x.id === id);
+                        if (item) {
+                            const maxGuests = window.DtvCart.computeMaxGuests ? window.DtvCart.computeMaxGuests(item) : (Math.max(1, Number(item.quantity) || 1) * 2);
+                            const currentGuests = Math.max(1, Number(item.numberOfGuests) || 1);
+                            if (delta > 0 && currentGuests >= maxGuests) {
+                                const msg = `Tổng số phòng bạn chọn (${item.quantity} phòng) có sức chứa tối đa ${maxGuests} khách. Vui lòng tăng thêm số lượng phòng nếu đoàn đi đông hơn.`;
+                                if (window.Popup) window.Popup.show('Giới hạn sức chứa phòng', msg, 'warning');
+                                else alert(msg);
+                                return;
+                            }
+                            const nextGuests = Math.min(maxGuests, Math.max(1, currentGuests + delta));
+                            window.DtvCart.updateItem(id, { numberOfGuests: nextGuests });
+                            renderCart();
+                        }
+                    }
+                });
+
+                listEl.addEventListener('change', (e) => {
+                    const target = e.target;
+                    if (!target) return;
+                    const id = target.getAttribute('data-id');
+                    if (!id) return;
+
+                    if (target.classList.contains('chk-cart-item')) {
+                        if (target.checked) selectedItemIds.add(id);
+                        else selectedItemIds.delete(id);
+                        const allItems = window.DtvCart.getItems();
+                        const chkAll = document.getElementById('chkSelectAllCart');
+                        if (chkAll) chkAll.checked = selectedItemIds.size === allItems.length;
+                        renderCart();
+                        return;
+                    }
+
+                    const item = window.DtvCart.getItems().find(x => x.id === id);
+                    if (!item) return;
+
+                    if (target.classList.contains('inp-hotel-checkin')) {
+                        const nextIn = target.value;
+                        let nextOut = item.checkOutDate;
+                        if (nextIn >= nextOut) {
+                            const d = new Date(nextIn);
+                            d.setDate(d.getDate() + 1);
+                            nextOut = d.toISOString().split('T')[0];
+                        }
+                        window.DtvCart.updateItem(id, { checkInDate: nextIn, checkOutDate: nextOut });
+                        renderCart();
+                    } else if (target.classList.contains('inp-hotel-checkout')) {
+                        const nextOut = target.value;
+                        if (nextOut <= item.checkInDate) {
+                            alert('Ngày trả phòng phải sau ngày nhận phòng ít nhất 1 đêm.');
+                            renderCart();
+                            return;
+                        }
+                        window.DtvCart.updateItem(id, { checkOutDate: nextOut });
+                        renderCart();
+                    }
+                });
+
+                document.getElementById('btnClearCart').addEventListener('click', () => {
+                    if (!window.DtvCart.getItems().length) return;
+                    if (confirm('Bạn có chắc muốn làm trống toàn bộ Sổ Hải Trình?')) {
+                        window.DtvCart.clear();
+                        selectedItemIds.clear();
+                        renderCart();
+                    }
+                });
+
+                document.getElementById('btnApplyCartPromo').addEventListener('click', async () => {
+                    const code = document.getElementById('cartPromoInput').value.trim().toUpperCase();
+                    const statusEl = document.getElementById('cartPromoStatus');
+                    if (!code) {
+                        appliedPromo = null;
+                        statusEl.innerHTML = '';
+                        renderSummary();
+                        return;
+                    }
+                    try {
+                        const res = await fetch(`/api/Promotions/Validate/${encodeURIComponent(code)}`);
+                        const data = await res.json().catch(() => ({}));
+                        if (res.ok && data.isValid) {
+                            appliedPromo = { code: data.code, discountPercent: data.discountPercent };
+                            statusEl.innerHTML = `<span style="color:#059669; font-weight:700;"><img src="/images/icons/check.png" class="app-icon-sm" alt=""> Đã kích hoạt Voucher ${data.code}: giảm ngay ${data.discountPercent}%!</span>`;
+                        } else {
+                            appliedPromo = null;
+                            const hint = activePromosList.length ? ` (Gợi ý: bấm chọn thẻ Voucher phía trên như <strong>${activePromosList[0].code}</strong>)` : '';
+                            statusEl.innerHTML = `<span style="color:#dc2626;">${data.message || 'Mã giảm giá không hợp lệ.'}${hint}</span>`;
+                        }
+                    } catch {
+                        appliedPromo = null;
+                        statusEl.innerHTML = `<span style="color:#dc2626;">Lỗi kiểm tra mã giảm giá.</span>`;
+                    }
+                    renderSummary();
+                });
+
+                document.getElementById('btnCheckoutCart').addEventListener('click', async () => {
+                    const token = localStorage.getItem('auth_token');
+                    if (!token || token === 'null' || token === 'undefined') {
+                        window.location.href = `/login.html?returnUrl=${encodeURIComponent('/cart.html')}`;
+                        return;
+                    }
+
+                    const contactName = document.getElementById('cartContactName').value.trim();
+                    const contactPhone = document.getElementById('cartContactPhone').value.trim();
+                    const contactEmail = document.getElementById('cartContactEmail').value.trim();
+                    const rawNote = document.getElementById('cartNote').value.trim();
+                    const payPlanEl = document.querySelector('input[name="walletPayPlan"]:checked');
+                    const isDeposit = payPlanEl && payPlanEl.value === 'deposit';
+                    const note = rawNote || '';
+                    const errBox = document.getElementById('cartCheckoutError');
+
+                    if (!contactName || !contactPhone || !contactEmail) {
+                        errBox.style.display = 'block';
+                        errBox.textContent = 'Vui lòng nhập đầy đủ Họ tên, Số điện thoại và Email trước khi thanh toán.';
+                        return;
+                    }
+
+                    const items = getSelectedItems();
+                    if (!items.length) {
+                        errBox.style.display = 'block';
+                        errBox.textContent = 'Vui lòng tích chọn ít nhất 1 mục trong Sổ Hải Trình để thanh toán.';
+                        return;
+                    }
+
+                    const btn = document.getElementById('btnCheckoutCart');
+                    btn.disabled = true;
+                    btn.textContent = 'Đang khởi tạo lệnh thanh toán bảo mật...';
+                    errBox.style.display = 'none';
+
+                    const sharedBookingCode = 'CART' + Date.now().toString(36).toUpperCase();
+                    const promoCode = appliedPromo ? appliedPromo.code : null;
+
+                    try {
+                        for (const item of items) {
+                            if (item.type === 'cruise') {
+                                for (const [idx, c] of (item.cabins || []).entries()) {
+                                    const res = await fetch('/api/Bookings', {
+                                        method: 'POST',
+                                        headers: {
+                                            'Content-Type': 'application/json',
+                                            'Authorization': 'Bearer ' + token
+                                        },
+                                        body: JSON.stringify({
+                                            bookingCode: sharedBookingCode,
+                                            scheduleId: item.scheduleId,
+                                            cabinTypeId: c.cabinTypeId,
+                                            numberOfRooms: c.quantity,
+                                            numberOfGuests: item.numberOfGuests,
+                                            contactName,
+                                            contactPhone,
+                                            contactEmail,
+                                            note,
+                                            promotionCode: promoCode
+                                        })
+                                    });
+                                    if (!res.ok) {
+                                        const err = await res.json().catch(() => ({}));
+                                        throw new Error(err.message || `Không thể đặt ${item.name} (${safeCabinName(c, idx)}).`);
+                                    }
+                                }
+                            } else if (item.type === 'hotel') {
+                                const res = await fetch('/api/Bookings/Hotel', {
+                                    method: 'POST',
+                                    headers: {
+                                        'Content-Type': 'application/json',
+                                        'Authorization': 'Bearer ' + token
+                                    },
+                                    body: JSON.stringify({
+                                        bookingCode: sharedBookingCode,
+                                        hotelRoomTypeId: item.hotelRoomTypeId,
+                                        checkInDate: item.checkInDate,
+                                        checkOutDate: item.checkOutDate,
+                                        numberOfRooms: item.quantity,
+                                        numberOfGuests: item.numberOfGuests,
+                                        contactName,
+                                        contactPhone,
+                                        contactEmail,
+                                        note,
+                                        promotionCode: promoCode
+                                    })
+                                });
+                                if (!res.ok) {
+                                    const err = await res.json().catch(() => ({}));
+                                    throw new Error(err.message || `Không thể đặt ${item.name} (${item.subtitle}).`);
+                                }
+                            }
+                            window.DtvCart.removeItem(item.id);
+                        }
+
+                        window.location.href = `/checkout.html?bookingCode=${encodeURIComponent(sharedBookingCode)}&method=${encodeURIComponent(preferredGateway)}&plan=${isDeposit ? 'deposit' : 'full'}`;
+                    } catch (ex) {
+                        errBox.style.display = 'block';
+                        errBox.textContent = ex.message || 'Có lỗi xảy ra khi khởi tạo đơn thanh toán.';
+                        btn.disabled = false;
+                        btn.textContent = 'Xác Nhận & Chuyển Tới Cổng Thanh Toán →';
+                    }
+                });
+            });
+        })();
+    </script>
+</body>
+</html>

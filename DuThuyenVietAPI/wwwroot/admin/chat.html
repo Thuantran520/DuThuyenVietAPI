@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="/css/main.css">
     <link rel="stylesheet" href="/css/layout.css">
     <link rel="stylesheet" href="/css/popup.css">
-    <link rel="stylesheet" href="/css/admin.css">
+    <link rel="stylesheet" href="/css/admin.css?v=2">
     <link rel="stylesheet" href="/css/chat.css">
     <style>
         .chat-app-container {
@@ -28,6 +28,8 @@
             border-right: 1px solid #e2e8f0;
             display: flex;
             flex-direction: column;
+            min-height: 0;
+            overflow: hidden;
         }
         .chat-sidebar-header {
             padding: 16px 20px;
@@ -66,6 +68,7 @@
         }
         .conversation-list {
             flex: 1;
+            min-height: 0;
             overflow-y: auto;
         }
         .conversation-item {
@@ -107,6 +110,7 @@
         }
         .status-badge-chat {
             display: inline-block;
+            white-space: nowrap;
             padding: 2px 8px;
             border-radius: 12px;
             font-size: 11px;
@@ -137,6 +141,8 @@
             display: flex;
             flex-direction: column;
             background: #ffffff;
+            min-height: 0;
+            overflow: hidden;
         }
         .chat-main-header {
             padding: 16px 24px;
@@ -145,9 +151,11 @@
             justify-content: space-between;
             align-items: center;
             background: #ffffff;
+            flex-shrink: 0;
         }
         .chat-messages-container {
             flex: 1;
+            min-height: 0;
             padding: 24px;
             overflow-y: auto;
             background: #f8fafc;
@@ -204,6 +212,7 @@
             display: flex;
             gap: 12px;
             align-items: center;
+            flex-shrink: 0;
         }
         .chat-input-field {
             flex: 1;
@@ -268,9 +277,13 @@
         @media (max-width: 768px) {
             .chat-app-container {
                 grid-template-columns: 1fr;
+                grid-template-rows: 220px 1fr;
+                height: calc(100vh - 140px);
+                min-height: 620px;
             }
             .chat-sidebar {
-                display: none;
+                border-right: none;
+                border-bottom: 1px solid #e2e8f0;
             }
         }
     </style>
@@ -294,7 +307,17 @@
                 <h1 style="font-family: 'Playfair Display', serif; font-size: 26px; color: #0f172a; margin: 0 0 4px;">Trung Tâm Hỗ Trợ Live Chat Khách Hàng</h1>
                 <p style="color: #64748b; margin: 0; font-size: 13.5px;">Tư vấn khách hàng trực tiếp, giải đáp ưu đãi và đặt phòng. Tự động giải quyết sau 5 phút nếu khách không phản hồi.</p>
             </div>
-            <div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+                <div id="staffProfileBox" style="display: none; align-items: center; gap: 9px; background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 999px; padding: 5px 14px 5px 6px;">
+                    <img id="staffProfileAvatar" src="/images/icons/staff.png" alt="" style="width: 30px; height: 30px; border-radius: 50%; object-fit: cover; border: 1.5px solid #0d9488; background: #ffffff;">
+                    <div style="line-height: 1.2;">
+                        <div id="staffProfileName" style="font-size: 12.5px; font-weight: 700; color: #0f172a;">Chuyên viên</div>
+                        <div id="staffProfileRole" style="font-size: 11px; color: #0f766e; font-weight: 600;">Trực hỗ trợ</div>
+                    </div>
+                </div>
+                <a href="https://dashboard.tawk.to" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="text-decoration:none; padding: 9px 18px; font-size: 13.5px; display: inline-flex; align-items: center; gap: 8px; color: #059669; border-color: #a7f3d0; background: #ecfdf5;">
+                    Mở Tawk.to Dashboard
+                </a>
                 <a href="/admin/ads.html" class="btn btn-outline" style="text-decoration:none; padding: 9px 18px; font-size: 13.5px; display: inline-flex; align-items: center; gap: 8px;">
                     <img src="/images/icons/special-offer.png" class="app-icon-sm" alt=""> Quản Lý Quảng Cáo
                 </a>
@@ -368,8 +391,8 @@
     <footer class="main-footer"></footer>
 
     <script src="/js/popup.js?v=2"></script>
-    <script src="/js/admin-chat.js?v=1"></script>
-    <script src="/js/navigation.js"></script>
+    <script src="/js/admin-chat.js?v=4"></script>
+    <script src="/js/navigation.js?v=26"></script>
 </body>
 </html>
 

@@ -43,19 +43,56 @@
     </div>
 
     <footer class="main-footer"></footer>
+    <script src="/js/seo.js"></script>
     <script src="/js/navigation.js"></script>
     <script>
+        // @ts-nocheck
         async function loadBlogs() {
             try {
-                const res = await fetch('/api/BlogPosts');
-                const data = await res.json();
+                const params = new URLSearchParams(window.location.search);
+                let slug = params.get('slug');
+                if (!slug) {
+                    const m = window.location.pathname.match(/\/cam-nang\/([a-z0-9-]+)/i);
+                    if (m) slug = m[1];
+                }
+
                 const container = document.getElementById('blog-container');
+                if (slug) {
+                    const res = await fetch('/api/BlogPosts/' + encodeURIComponent(slug));
+                    if (res.ok) {
+                        const post = await res.json();
+                        if (window.applySeoMetadata) {
+                            window.applySeoMetadata({
+                                title: post.metaTitle || (post.title + ' | Du Thuyền Việt'),
+                                description: post.metaDescription || post.summary,
+                                keywords: post.metaKeywords,
+                                canonicalUrl: post.canonicalUrl || ('/cam-nang/' + post.slug),
+                                image: post.thumbnailUrl,
+                                ogType: 'article'
+                            });
+                        }
+                        container.style.gridTemplateColumns = '1fr';
+                        container.innerHTML = `
+                            <article style="max-width:860px; margin:0 auto; background:#fff; padding:36px; border-radius:16px; box-shadow:0 6px 24px rgba(0,0,0,0.06);">
+                                <a href="/blog.html" style="display:inline-block; margin-bottom:16px; color:var(--primary); font-weight:600; text-decoration:none;">← Tất cả bài viết cẩm nang</a>
+                                <h1 style="font-family:'Playfair Display',serif; font-size:2rem; color:#0f172a; margin-bottom:12px;">${post.title}</h1>
+                                <div style="color:#64748b; font-size:0.9rem; margin-bottom:24px;">Đăng ngày ${new Date(post.publishedAt || post.createdAt).toLocaleDateString('vi-VN')}</div>
+                                <img src="${post.thumbnailUrl || '/images/default-cruise.jpg'}" onerror="this.src='/images/default-cruise.jpg'" style="width:100%; max-height:420px; object-fit:cover; border-radius:12px; margin-bottom:24px;">
+                                <div style="font-size:1.06rem; line-height:1.85; color:#334155;">${post.content || post.summary || ''}</div>
+                            </article>
+                        `;
+                        return;
+                    }
+                }
+
+                const res = await fetch('/api/BlogPosts?pageSize=12');
+                const data = await res.json();
                 if (!data.posts || data.posts.length === 0) {
                     container.innerHTML = '<p style="text-align:center;grid-column:1/-1;color:#64748b;">Chưa có bài viết nào được đăng.</p>';
                     return;
                 }
                 container.innerHTML = data.posts.map(p => `
-                    <div class="blog-card">
+                    <div class="blog-card" style="cursor:pointer;" onclick="window.location.href='/cam-nang/${p.slug}'">
                         <img src="${p.thumbnailUrl || '/images/default-cruise.jpg'}" class="blog-thumb" onerror="this.src='/images/default-cruise.jpg'">
                         <div class="blog-content">
                             <div style="font-size:0.8rem;color:var(--primary);font-weight:600;margin-bottom:6px;"><img src="/images/icons/date-calendar.png" class="app-icon" alt=""> ${new Date(p.publishedAt).toLocaleDateString('vi-VN')}</div>

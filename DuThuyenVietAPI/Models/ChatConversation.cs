@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace DuThuyenVietAPI.Models;
 
@@ -7,6 +8,7 @@ public partial class ChatConversation
 {
     public int ConversationId { get; set; }
     public string SessionId { get; set; } = null!;
+    public string? UserId { get; set; }
     public string CustomerName { get; set; } = null!;
     public string? CustomerEmail { get; set; }
     public string Status { get; set; } = "Open"; // "Open", "StaffReplied", "Resolved"
@@ -27,6 +29,12 @@ public partial class ChatConversation
     public DateTime? RatedAt { get; set; }
     public DateTime? ResolvedAt { get; set; }
     public string? ResolvedBy { get; set; }
+
+    [JsonIgnore]
+    public virtual ApplicationUser? User { get; set; }
+
+    [JsonIgnore]
+    public virtual ApplicationUser? AssignedStaff { get; set; }
 
     public virtual ICollection<ChatMessage> Messages { get; set; } = new List<ChatMessage>();
 }

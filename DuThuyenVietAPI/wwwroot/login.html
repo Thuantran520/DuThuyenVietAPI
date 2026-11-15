@@ -8,15 +8,25 @@
     <link rel="stylesheet" href="css/layout.css?v=28">
     <link rel="stylesheet" href="css/auth.css?v=28">
     <script>
+        // @ts-nocheck
         (function() {
             try {
                 const t = localStorage.getItem('auth_token');
                 if (t && t !== 'null' && t !== 'undefined') {
-                    const p = JSON.parse(atob(t.split('.')[1]));
+                    const rawPart = (t.split('.')[1] || '').replace(/-/g, '+').replace(/_/g, '/');
+                    const p = JSON.parse(decodeURIComponent(escape(atob(rawPart))));
                     if (p.exp && p.exp * 1000 > Date.now()) {
+                        const rawRoles = p['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] || p.role || [];
+                        const roles = (Array.isArray(rawRoles) ? rawRoles : [rawRoles]).map(r => String(r).toLowerCase());
                         const urlParams = new URLSearchParams(window.location.search);
-                        const returnUrl = urlParams.get('returnUrl') || '/index.html';
-                        window.location.replace(returnUrl);
+                        const returnUrl = urlParams.get('returnUrl');
+                        let target = returnUrl || '/index.html';
+                        if (roles.includes('admin') || roles.includes('manager')) target = '/admin/profile.html';
+                        else if (roles.includes('merchandiser')) target = '/admin/products-hub.html';
+                        else if (roles.includes('accountant')) target = '/admin/accounting.html';
+                        else if (roles.includes('it')) target = '/admin/it-system.html';
+                        else if (roles.includes('staff')) target = '/admin/bookings.html';
+                        window.location.replace(target);
                         return;
                     }
                 }
@@ -65,11 +75,6 @@
                 </div>
             </div>
             
-            <div class="checkbox-row">
-                <input type="checkbox" id="isAdminLogin">
-                <label for="isAdminLogin">Đăng nhập hệ thống Quản lý (Admin)</label>
-            </div>
-            
             <button type="submit" class="btn-submit" id="submitBtn">
                 <img src="/images/icons/cruise-yacht.png" class="app-icon" alt="">
                 <span id="btnText">Đăng Nhập Ngay</span>
@@ -87,6 +92,7 @@
     <script src="js/effects.js"></script>
     <script src="js/auth.js"></script>
     <script>
+        // @ts-nocheck
         const btnToggle = document.getElementById('btnTogglePw');
         const pwInput = document.getElementById('password');
         if (btnToggle && pwInput) {

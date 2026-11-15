@@ -80,10 +80,9 @@ public class AccountController : ControllerBase
 
         if (user != null && await _userManager.CheckPasswordAsync(user, request.Password))
         {
+            // Hệ thống tự động lấy đúng vai trò trong DB (không cần checkbox chọn quyền quản trị)
             var userRoles = await _userManager.GetRolesAsync(user);
-
-            // Nếu không chọn đăng nhập dưới quyền Admin, ép token chỉ có quyền Customer
-            if (!request.LoginAsAdmin)
+            if (userRoles == null || userRoles.Count == 0)
             {
                 userRoles = new List<string> { "Customer" };
             }

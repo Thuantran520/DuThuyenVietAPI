@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="/css/popup.css">
     <link rel="stylesheet" href="/css/cruise-editor.css">
     <script>
+        // @ts-nocheck
         (function() {
             try {
                 const t = localStorage.getItem('auth_token');
@@ -26,7 +27,7 @@
                 }
                 const r = p['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] || p['role'] || '';
                 const roles = Array.isArray(r) ? r : [r.toString()];
-                const isAdmin = roles.some(x => ['admin', 'manager', 'accountant', 'staff'].includes(x.toLowerCase()));
+                const isAdmin = roles.some(x => ['admin', 'manager', 'accountant', 'merchandiser', 'it', 'staff'].includes(x.toLowerCase()));
                 if (!isAdmin) {
                     window.location.replace('/profile.html');
                 }
@@ -60,8 +61,8 @@
                 <button class="btn btn-outline" id="btn-toggle-maintenance" style="display: none; padding: 10px 20px; font-weight: 600; font-size: 0.9rem;" title="Chuyển trạng thái bảo trì cho du thuyền">
                     <img src="/images/icons/inactive-dot.png" class="app-icon" alt=""> Đưa vào Bảo Trì
                 </button>
-                <button class="btn btn-primary" id="btn-save-cruise" style="padding: 10px 28px; font-weight: 700; font-size: 0.95rem;">
-                    <img src="/images/icons/save.png" class="app-icon" alt=""> Lưu Thông Tin
+                <button class="btn btn-teal" id="btn-save-cruise" style="padding: 10px 28px; font-weight: 700; font-size: 0.95rem;">
+                    <img src="/images/icons/save.png" class="app-icon" alt="" style="filter: brightness(0) invert(1);"> Lưu Thông Tin
                 </button>
             </div>
         </div>
@@ -73,12 +74,12 @@
         <div class="section-card">
             <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 40px;">
                 <div>
-                    <div class="form-group-modal">
+                    <div class="form-field">
                         <label class="form-label" style="font-size: 0.8rem;">TÊN DU THUYỀN</label>
                         <input type="text" id="edit-name" class="editable-field" style="font-size: 2rem; font-family: 'Playfair Display', serif; font-weight: 700; color: #0f172a;" placeholder="VD: Ambassador Cruise">
                     </div>
 
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; padding: 0 24px;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 16px;">
                         <div style="display: flex; flex-direction: column; gap: 6px;">
                             <label class="form-label" style="font-size: 0.8rem; margin: 0;"><img src="/images/Direction.svg" alt="Location" style="width: 16px; height: 16px; vertical-align: middle; margin-right: 4px;"> KHU VỰC</label>
                             <div style="display: flex; gap: 8px; align-items: center; height: 38px;">
@@ -95,12 +96,12 @@
                         </div>
                     </div>
 
-                    <div class="form-group-modal">
+                    <div class="form-field">
                         <label class="form-label" style="font-size: 0.8rem;"><img src="/images/icons/note-edit.png" class="app-icon" alt=""> GIỚI THIỆU TÓM TẮT</label>
                         <textarea id="edit-shortdesc" class="editable-field" rows="3" placeholder="Mô tả ngắn gọn, hấp dẫn về du thuyền..."></textarea>
                     </div>
 
-                    <div class="form-group-modal">
+                    <div class="form-field" style="margin-bottom:0;">
                         <label class="form-label" style="font-size: 0.8rem;"><img src="/images/icons/file.png" class="app-icon" alt=""> MÔ TẢ CHI TIẾT (Hỗ trợ HTML)</label>
                         <textarea id="edit-desc" class="editable-field" rows="10" placeholder="Bài viết chi tiết, hỗ trợ thẻ HTML như &lt;b&gt;, &lt;ul&gt;, &lt;h4&gt;..."></textarea>
                     </div>
@@ -110,14 +111,12 @@
                 <div>
                     <label class="form-label" style="font-size: 0.8rem;"><img src="/images/icons/image-gallery.png" class="app-icon" alt=""> ẢNH ĐẠI DIỆN</label>
                     <div style="display: flex; gap: 8px; margin-bottom: 12px;">
-                        <input type="text" id="edit-thumb" class="editable-field" style="font-size: 13px; flex: 1;" placeholder="URL ảnh hoặc tải lên..."
-                            oninput="document.getElementById('preview-thumb').src = this.value || '/images/default-cruise.jpg'">
+                        <input type="text" id="edit-thumb" class="editable-field" style="font-size: 13px; flex: 1;" placeholder="URL ảnh hoặc tải lên...">
                         <input type="file" id="file-thumb" accept="image/*" style="display: none;">
                         <button class="btn btn-outline" id="btn-upload-thumb" style="padding: 0 12px; height: 38px; white-space: nowrap;" title="Tải ảnh lên (Tối đa 5MB)"><img src="/images/icons/folder.png" class="app-icon" alt=""> Tải lên</button>
                     </div>
                     <img id="preview-thumb" src="/images/default-cruise.jpg"
-                        style="width: 100%; height: 240px; object-fit: cover; border-radius: 12px; box-shadow: 0 8px 20px rgba(0,0,0,0.12);"
-                        onerror="this.src='/images/default-cruise.jpg'">
+                        style="width: 100%; height: 240px; object-fit: cover; border-radius: 12px; box-shadow: 0 8px 20px rgba(0,0,0,0.12);">
                     <p style="font-size: 0.82rem; color: #94a3b8; margin-top: 8px; text-align: center;">Xem trước ảnh đại diện</p>
                     
                     <!-- Thư viện ảnh -->
@@ -135,6 +134,71 @@
                         </div>
                     </div>
                 </div>
+            </div>
+        </div>
+
+        <!-- ===== SECTION 1.5: BẢN ĐỒ (GOOGLE MAPS) & SEO ===== -->
+        <div class="section-card">
+            <div class="section-header">
+                <h2 class="section-title">Vị Trí Bản Đồ (Google Maps) &amp; SEO Trang Du Thuyền</h2>
+                <a id="cruise-seo-preview-link" href="#" target="_blank" class="btn btn-outline" style="display:none; text-decoration:none; font-size:0.88rem;">Mở Trang SEO Công Khai ↗</a>
+            </div>
+            <div style="display:grid; grid-template-columns:1.1fr 1fr; gap:24px; align-items:start;">
+                <div>
+                    <div class="form-field">
+                        <label class="form-label">Đường link Google Maps (Cảng đón / Khu vực hải trình)</label>
+                        <div style="display:flex; gap:8px;">
+                            <input type="text" id="edit-map-url" class="editable-field" style="flex:1;" placeholder="VD: https://www.google.com/maps/@20.9288,106.9854,15z">
+                            <button type="button" id="btn-parse-cruise-map" class="btn btn-outline" style="white-space:nowrap;">Tách tọa độ</button>
+                        </div>
+                    </div>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px;">
+                        <div>
+                            <label class="form-label">Vĩ độ (Latitude)</label>
+                            <input type="number" step="0.000001" id="edit-lat" class="editable-field" placeholder="20.928800">
+                        </div>
+                        <div>
+                            <label class="form-label">Kinh độ (Longitude)</label>
+                            <input type="number" step="0.000001" id="edit-lng" class="editable-field" placeholder="106.985400">
+                        </div>
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">Meta Title (SEO)</label>
+                        <input type="text" id="edit-meta-title" class="editable-field" placeholder="Tiêu đề hiển thị trên Google &amp; Facebook Share">
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">Meta Description (SEO)</label>
+                        <textarea id="edit-meta-desc" class="editable-field" rows="2" placeholder="Mô tả ngắn hiển thị khi share Facebook / Zalo"></textarea>
+                    </div>
+                    <div class="form-field" style="margin-bottom:0;">
+                        <label class="form-label">Meta Keywords (SEO)</label>
+                        <input type="text" id="edit-meta-keywords" class="editable-field" placeholder="du thuyền hạ long, du thuyền 5 sao...">
+                    </div>
+                </div>
+                <div>
+                    <label class="form-label" style="display:flex; justify-content:space-between; align-items:center;">
+                        <span>XEM TRƯỚC BẢN ĐỒ TƯƠNG TÁC</span>
+                        <button type="button" id="btn-preview-cruise-map" class="btn btn-outline" style="padding:4px 10px; font-size:0.8rem;">Cập nhật Map</button>
+                    </label>
+                    <div id="cruiseEditorMapPreview" style="margin-top:8px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== SECTION 1.6: TIỆN ÍCH DU THUYỀN (AMENITIES) ===== -->
+        <div class="section-card">
+            <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                <div>
+                    <h2 class="section-title" style="margin:0;">Tiện Ích &amp; Trải Nghiệm Trên Du Thuyền</h2>
+                    <div style="font-size:0.86rem; color:#64748b; margin-top:4px;">Chọn các tiện ích đi kèm để hiển thị ở trang chi tiết du thuyền.</div>
+                </div>
+                <div style="display:flex; gap:8px; align-items:center;">
+                    <input type="text" id="new-cruise-amenity-name" class="editable-field" style="width:210px; padding:8px 12px;" placeholder="Thêm tiện ích mới...">
+                    <button type="button" id="btn-add-cruise-amenity" class="btn btn-teal" style="padding:8px 14px; font-size:0.85rem;">+ Thêm</button>
+                </div>
+            </div>
+            <div id="cruise-amenities-checklist" class="amenities-checklist" style="margin-top:14px;">
+                <p style="color:#64748b;">Đang tải danh sách tiện ích...</p>
             </div>
         </div>
 
@@ -196,7 +260,7 @@
                 <textarea id="dest-desc" class="form-input" rows="2" placeholder="Mô tả ngắn về khu vực..."></textarea>
             </div>
             <div class="modal-actions">
-                <button class="btn btn-outline" onclick="document.getElementById('dest-modal').classList.remove('active')">Hủy</button>
+                <button class="btn btn-outline" onclick="document.getElementById('dest-modal')?.classList.remove('active')">Hủy</button>
                 <button class="btn btn-primary" id="btn-save-dest"><img src="/images/icons/save.png" class="app-icon" alt=""> Tạo Khu Vực</button>
             </div>
         </div>
@@ -238,7 +302,7 @@
                 </div>
             </div>
             <div class="modal-actions">
-                <button class="btn btn-outline" onclick="document.getElementById('cabin-modal').classList.remove('active')">Hủy</button>
+                <button class="btn btn-outline" onclick="document.getElementById('cabin-modal')?.classList.remove('active')">Hủy</button>
                 <button class="btn btn-primary" id="btn-save-cabin"><img src="/images/icons/save.png" class="app-icon" alt=""> Lưu Loại Phòng</button>
             </div>
         </div>
@@ -272,7 +336,7 @@
                 </select>
             </div>
             <div class="modal-actions">
-                <button class="btn btn-outline" onclick="document.getElementById('schedule-modal').classList.remove('active')">Hủy</button>
+                <button class="btn btn-outline" onclick="document.getElementById('schedule-modal')?.classList.remove('active')">Hủy</button>
                 <button class="btn btn-primary" id="btn-save-schedule"><img src="/images/icons/save.png" class="app-icon" alt=""> Lưu Lịch Trình</button>
             </div>
         </div>
@@ -281,7 +345,9 @@
     <footer class="main-footer"></footer>
 
     <script src="/js/popup.js"></script>
-    <script src="/js/admin-cruise-editor.js?v=2"></script>
+    <script src="/js/bay-map.js"></script>
+    <script src="/js/amenities-picker.js"></script>
+    <script src="/js/admin-cruise-editor.js?v=4"></script>
     <script src="/js/navigation.js"></script>
 </body>
 </html>

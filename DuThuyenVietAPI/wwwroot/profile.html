@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="/css/layout.css">
     <link rel="stylesheet" href="/css/popup.css">
     <script>
+        // @ts-nocheck
         (function() {
             try {
                 const t = localStorage.getItem('auth_token');
@@ -44,7 +45,8 @@
     <div class="content-wrapper">
         <div class="container">
             <div id="loader">
-                <img src="/images/loading.gif" style="width: 48px; height: 48px; margin: 0 auto; display: block;" alt="Loading...">
+                <div style="width: 42px; height: 42px; margin: 0 auto; border: 3px solid #ccfbf1; border-top-color: #0d9488; border-radius: 50%; animation: dtvProfileSpin 0.75s linear infinite;"></div>
+                <style>@keyframes dtvProfileSpin { to { transform: rotate(360deg); } }</style>
                 <p style="margin-top: 16px; color: #6b7280; font-style: italic;">Đang chuẩn bị hành trình...</p>
             </div>
 

@@ -5,6 +5,13 @@
     "lib": ["DOM", "DOM.Iterable", "ESNext"],
     "allowJs": true,
     "checkJs": false,
+    "strict": false,
+    "noImplicitAny": false,
+    "strictNullChecks": false,
+    "noImplicitThis": false,
+    "strictFunctionTypes": false,
+    "strictBindCallApply": false,
+    "useUnknownInCatchVariables": false,
     "noEmit": true,
     "skipLibCheck": true
   },
@@ -12,4 +19,3 @@
     "node_modules"
   ]
 }
-

@@ -1,0 +1,1 @@
+function a(){function s(t){return t?t.indexOf("https://s3.amazonaws.com/tawk-to-pi")===0||t.indexOf("https://embed.tawk.to/_s/v4/assets")===0?t:`https://s3.amazonaws.com/tawk-to-pi/${t}`:"https://embed.tawk.to/_s/v4/assets/images/default-profile.svg"}return{convertToAvatarLink:s}}export{a as u};

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chi Tiết Khách Sạn - Du Thuyền Việt</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/layout.css">
+    <link rel="stylesheet" href="/css/popup.css">
+    <style>
+        .hotel-detail-grid { display: grid; grid-template-columns: 1.65fr 1fr; gap: 30px; align-items: start; }
+        @media (max-width: 960px) { .hotel-detail-grid { grid-template-columns: 1fr; } }
+        .hotel-box { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 24px; margin-bottom: 24px; box-shadow: 0 4px 14px rgba(0,0,0,0.04); }
+        .room-row { display: flex; gap: 18px; border: 1.5px solid #e2e8f0; border-radius: 14px; padding: 16px; margin-bottom: 14px; transition: all 0.2s; cursor: pointer; }
+        .room-row.selected { border-color: var(--primary); background: #f0fdfa; }
+        .room-row img { width: 170px; height: 125px; object-fit: cover; border-radius: 10px; flex-shrink: 0; }
+        .form-field { margin-bottom: 14px; }
+        .form-field label { display: block; font-size: 0.85rem; font-weight: 600; color: #334155; margin-bottom: 5px; }
+        .form-field input, .form-field textarea { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem; box-sizing: border-box; }
+    </style>
+</head>
+<body>
+    <header class="main-header"></header>
+
+    <div class="breadcrumbs-container">
+        <div class="container">
+            <ul class="breadcrumbs">
+                <li><a href="/index.html">Trang chủ</a></li>
+                <li><a href="/hotels.html">Khách sạn Hạ Long</a></li>
+                <li class="active" id="breadcrumb-hotel-name">Chi tiết khách sạn</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="container py-5" id="hotelDetailRoot">
+        <p style="text-align:center; color:#64748b;">Đang tải thông tin khách sạn...</p>
+    </div>
+
+    <footer class="main-footer"></footer>
+    <script src="/js/popup.js"></script>
+    <script src="/js/seo.js"></script>
+    <script src="/js/cart.js"></script>
+    <script src="/js/bay-map.js"></script>
+    <script src="/js/hotel-detail-page.js"></script>
+    <script src="/js/navigation.js"></script>
+</body>
+</html>
+

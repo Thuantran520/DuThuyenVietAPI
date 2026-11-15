@@ -78,7 +78,7 @@ public class BlogPostsController : ControllerBase
                 post = await _context.BlogPosts.FirstOrDefaultAsync(b => b.Slug == slugOrId);
             }
 
-            if (post == null || (!post.IsPublished && !User.IsInRole("Admin")))
+            if (post == null || (!post.IsPublished && !User.IsInRole("Admin") && !User.IsInRole("Merchandiser") && !User.IsInRole("Manager")))
             {
                 return NotFound(new { message = "Không tìm thấy bài viết." });
             }
@@ -99,12 +99,15 @@ public class BlogPostsController : ControllerBase
         public string? Content { get; set; }
         public string? ThumbnailUrl { get; set; }
         public bool IsPublished { get; set; } = true;
+        public string? MetaTitle { get; set; }
+        public string? MetaDescription { get; set; }
+        public string? MetaKeywords { get; set; }
     }
 
     /// <summary>
-    /// Tạo mới bài viết tin tức (Admin/Staff)
+    /// Tạo mới bài viết tin tức (Admin/Manager/Merchandiser/Staff)
     /// </summary>
-    [Authorize(Roles = "Admin,Manager,Staff")]
+    [Authorize(Roles = "Admin,Manager,Merchandiser,Staff")]
     [HttpPost]
     public async Task<IActionResult> CreatePost([FromBody] CreateBlogPostDTO dto)
     {
@@ -125,6 +128,10 @@ public class BlogPostsController : ControllerBase
                 AuthorId = userId,
                 IsPublished = dto.IsPublished,
                 PublishedAt = dto.IsPublished ? DateTime.Now : null,
+                MetaTitle = string.IsNullOrWhiteSpace(dto.MetaTitle) ? $"{dto.Title} | Cẩm Nang Du Thuyền Việt" : dto.MetaTitle.Trim(),
+                MetaDescription = string.IsNullOrWhiteSpace(dto.MetaDescription) ? dto.Summary : dto.MetaDescription.Trim(),
+                MetaKeywords = dto.MetaKeywords,
+                CanonicalUrl = $"/cam-nang/{slug}",
                 CreatedAt = DateTime.Now
             };
 
@@ -142,7 +149,7 @@ public class BlogPostsController : ControllerBase
     /// <summary>
     /// Cập nhật bài viết (Admin/Staff)
     /// </summary>
-    [Authorize(Roles = "Admin,Manager,Staff")]
+    [Authorize(Roles = "Admin,Manager,Merchandiser,Staff")]
     [HttpPut("{id}")]
     public async Task<IActionResult> UpdatePost(int id, [FromBody] CreateBlogPostDTO dto)
     {
@@ -182,7 +189,7 @@ public class BlogPostsController : ControllerBase
     /// <summary>
     /// Xóa bài viết (Admin/Staff)
     /// </summary>
-    [Authorize(Roles = "Admin,Manager,Staff")]
+    [Authorize(Roles = "Admin,Manager,Merchandiser,Staff")]
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeletePost(int id)
     {

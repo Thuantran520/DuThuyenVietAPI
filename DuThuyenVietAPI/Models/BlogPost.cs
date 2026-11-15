@@ -2,6 +2,7 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace DuThuyenVietAPI.Models;
 
@@ -26,4 +27,15 @@ public partial class BlogPost
     public DateTime? PublishedAt { get; set; }
 
     public DateTime CreatedAt { get; set; }
+
+    public string MetaTitle { get; set; }
+
+    public string MetaDescription { get; set; }
+
+    public string MetaKeywords { get; set; }
+
+    public string CanonicalUrl { get; set; }
+
+    [JsonIgnore]
+    public virtual ApplicationUser Author { get; set; }
 }

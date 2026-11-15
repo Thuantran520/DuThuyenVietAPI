@@ -11,36 +11,71 @@ window.LottieEffects = {
         'empty-trips': '/effects/empty-trips.json',
         'special-offer': '/effects/special-offer.json'
     },
+    _lottiePromise: null,
+
+    ensureLottieLoaded: function() {
+        if (typeof lottie !== 'undefined') return Promise.resolve();
+        if (this._lottiePromise) return this._lottiePromise;
+
+        this._lottiePromise = new Promise((resolve, reject) => {
+            const existing = document.querySelector('script[src*="/js/lottie.min.js"]');
+            if (existing) {
+                existing.addEventListener('load', () => resolve(), { once: true });
+                existing.addEventListener('error', () => reject(new Error('Failed to load lottie.min.js')), { once: true });
+                return;
+            }
+            const s = document.createElement('script');
+            s.src = '/js/lottie.min.js';
+            s.async = true;
+            s.onload = () => resolve();
+            s.onerror = () => reject(new Error('Failed to load lottie.min.js'));
+            document.head.appendChild(s);
+        }).catch(err => {
+            this._lottiePromise = null;
+            console.warn('Lottie load notice:', err);
+        });
+        return this._lottiePromise;
+    },
 
     play: function(containerIdOrEl, effectName, options = {}) {
         const el = typeof containerIdOrEl === 'string' ? document.getElementById(containerIdOrEl) : containerIdOrEl;
         if (!el) return null;
-        if (typeof lottie === 'undefined') {
-            console.warn('Lottie library is not yet loaded.');
-            return null;
-        }
 
         const path = this.map[effectName] || effectName;
-        el.innerHTML = '';
-        return lottie.loadAnimation({
-            container: el,
-            renderer: 'svg',
-            loop: options.loop !== false,
-            autoplay: options.autoplay !== false,
-            path: path,
-            ...options
-        });
+        const mount = () => {
+            if (typeof lottie === 'undefined') return null;
+            el.innerHTML = '';
+            return lottie.loadAnimation({
+                container: el,
+                renderer: 'svg',
+                loop: options.loop !== false,
+                autoplay: options.autoplay !== false,
+                path: path,
+                ...options
+            });
+        };
+
+        if (typeof lottie !== 'undefined') {
+            return mount();
+        }
+
+        this.ensureLottieLoaded().then(mount);
+        return null;
     },
 
     initAuto: function() {
-        if (typeof lottie === 'undefined') return;
-        document.querySelectorAll('[data-lottie]').forEach(el => {
-            if (el.dataset.lottieLoaded) return;
-            const effectName = el.getAttribute('data-lottie');
-            if (effectName) {
-                el.dataset.lottieLoaded = 'true';
-                window.LottieEffects.play(el, effectName);
-            }
+        const targets = document.querySelectorAll('[data-lottie]');
+        if (!targets.length) return;
+
+        this.ensureLottieLoaded().then(() => {
+            targets.forEach(el => {
+                if (el.dataset.lottieLoaded) return;
+                const effectName = el.getAttribute('data-lottie');
+                if (effectName) {
+                    el.dataset.lottieLoaded = 'true';
+                    window.LottieEffects.play(el, effectName);
+                }
+            });
         });
     }
 };

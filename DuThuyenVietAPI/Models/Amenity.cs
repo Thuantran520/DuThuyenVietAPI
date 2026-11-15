@@ -2,6 +2,7 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace DuThuyenVietAPI.Models;
 
@@ -13,5 +14,9 @@ public partial class Amenity
 
     public string IconClass { get; set; }
 
+    [JsonIgnore]
     public virtual ICollection<Cruise> Cruises { get; set; } = new List<Cruise>();
+
+    [JsonIgnore]
+    public virtual ICollection<Hotel> Hotels { get; set; } = new List<Hotel>();
 }

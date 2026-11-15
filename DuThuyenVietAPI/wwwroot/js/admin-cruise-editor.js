@@ -8,6 +8,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const isEdit = !!cruiseId;
     let isCruiseActive = true; // Mặc định là đang hoạt động
     let currentGalleryUrls = []; // Lưu danh sách ảnh thư viện
+    const cruiseAmenityPicker = window.DtvAmenities
+        ? window.DtvAmenities.createPicker({
+            containerId: 'cruise-amenities-checklist',
+            inputId: 'new-cruise-amenity-name',
+            addBtnId: 'btn-add-cruise-amenity',
+            token
+        })
+        : null;
 
     const formatPrice = p => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(p);
 
@@ -33,8 +41,11 @@ document.addEventListener('DOMContentLoaded', () => {
             document.getElementById('btn-add-dest').style.display = 'inline-block';
         }
 
-        // Load destinations from API
-        await loadDestinations();
+        // Load destinations & amenities from API
+        await Promise.all([
+            loadDestinations(),
+            cruiseAmenityPicker ? cruiseAmenityPicker.load() : Promise.resolve()
+        ]);
 
         // Then load cruise data and sections
         if (isEdit) {
@@ -44,6 +55,8 @@ document.addEventListener('DOMContentLoaded', () => {
             document.getElementById('section-schedules').style.display = 'block';
             loadCabins();
             loadSchedules();
+        } else {
+            renderCruiseMapPreview();
         }
     }
 
@@ -141,6 +154,43 @@ document.addEventListener('DOMContentLoaded', () => {
         Popup.show('Đã đổi trạng thái', 'Vui lòng nhấn "Lưu Thông Tin" để xác nhận trạng thái mới trên máy chủ.', 'success');
     });
 
+    function renderCruiseMapPreview() {
+        if (!window.DtvMap) return;
+        const destSel = document.getElementById('edit-dest');
+        const destName = destSel && destSel.selectedIndex >= 0 ? destSel.options[destSel.selectedIndex].text : 'Vịnh Hạ Long';
+        const latVal = parseFloat(document.getElementById('edit-lat')?.value || '');
+        const lngVal = parseFloat(document.getElementById('edit-lng')?.value || '');
+        window.DtvMap.render({
+            containerId: 'cruiseEditorMapPreview',
+            mode: 'cruise',
+            cruise: {
+                name: document.getElementById('edit-name')?.value || 'Du thuyền',
+                destinationName: destName,
+                mapUrl: document.getElementById('edit-map-url')?.value.trim() || null,
+                latitude: isNaN(latVal) ? null : latVal,
+                longitude: isNaN(lngVal) ? null : lngVal
+            }
+        });
+    }
+
+    const btnParseMap = document.getElementById('btn-parse-cruise-map');
+    if (btnParseMap) {
+        btnParseMap.addEventListener('click', () => {
+            const url = (document.getElementById('edit-map-url')?.value || '').trim();
+            const parsed = window.DtvMap ? window.DtvMap.parseCoordsFromUrl(url) : null;
+            if (parsed) {
+                document.getElementById('edit-lat').value = parsed.lat;
+                document.getElementById('edit-lng').value = parsed.lng;
+                renderCruiseMapPreview();
+                Popup.show('Thành công', `Đã tách tọa độ: ${parsed.lat}, ${parsed.lng}`, 'success');
+            } else {
+                Popup.show('Không tách được tọa độ', 'Link Google Maps chưa chứa dạng @lat,lng hoặc ?q=lat,lng. Bạn vẫn có thể lưu link hoặc nhập tay Vĩ độ / Kinh độ.', 'warning');
+            }
+        });
+    }
+    const btnPrevMap = document.getElementById('btn-preview-cruise-map');
+    if (btnPrevMap) btnPrevMap.addEventListener('click', renderCruiseMapPreview);
+
     function updateMaintenanceBtn() {
         const btn = document.getElementById('btn-toggle-maintenance');
         if (!isEdit) {
@@ -185,6 +235,22 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         } catch { Popup.show('Lỗi', 'Lỗi kết nối tải ảnh.', 'error'); }
         return null;
+    }
+
+    // Thumbnail live preview & fallback
+    const editThumbInput = document.getElementById('edit-thumb');
+    const previewThumbImg = document.getElementById('preview-thumb');
+    if (editThumbInput && previewThumbImg) {
+        editThumbInput.addEventListener('input', () => {
+            previewThumbImg.src = editThumbInput.value || '/images/default-cruise.jpg';
+        });
+    }
+    if (previewThumbImg) {
+        previewThumbImg.addEventListener('error', () => {
+            if (!previewThumbImg.src.endsWith('/images/default-cruise.jpg')) {
+                previewThumbImg.src = '/images/default-cruise.jpg';
+            }
+        });
     }
 
     // Thumbnail upload
@@ -255,7 +321,7 @@ document.addEventListener('DOMContentLoaded', () => {
         previewEl.innerHTML = currentGalleryUrls.map((url, index) => `
             <div style="position: relative; border-radius: 8px; overflow: hidden; height: 80px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
                 <img src="${url}" style="width: 100%; height: 100%; object-fit: cover;">
-                <button onclick="removeGalleryImage(${index})" style="position: absolute; top: 4px; right: 4px; background: rgba(255,0,0,0.8); color: white; border: none; border-radius: 50%; width: 20px; height: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 2px;"><img src="/images/icons/close.png" class="app-icon-sm" alt="✕"></button>
+                <button type="button" onclick="removeGalleryImage(${index})" style="position: absolute; top: 4px; right: 4px; background: rgba(255,0,0,0.85); color: white; border: none; border-radius: 50%; width: 20px; height: 20px; padding: 0 !important; margin: 0 !important; line-height: 0; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;" title="Xóa ảnh"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block;margin:0 !important;flex-shrink:0;pointer-events:none;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
             </div>
         `).join('');
     }
@@ -308,6 +374,24 @@ document.addEventListener('DOMContentLoaded', () => {
             
             isCruiseActive = c.isActive !== undefined ? c.isActive : true;
             updateMaintenanceBtn();
+
+            if (document.getElementById('edit-map-url')) document.getElementById('edit-map-url').value = c.mapUrl || '';
+            if (document.getElementById('edit-lat')) document.getElementById('edit-lat').value = c.latitude != null ? c.latitude : '';
+            if (document.getElementById('edit-lng')) document.getElementById('edit-lng').value = c.longitude != null ? c.longitude : '';
+            if (c.seo) {
+                if (document.getElementById('edit-meta-title')) document.getElementById('edit-meta-title').value = c.seo.metaTitle || '';
+                if (document.getElementById('edit-meta-desc')) document.getElementById('edit-meta-desc').value = c.seo.metaDescription || '';
+                if (document.getElementById('edit-meta-keywords')) document.getElementById('edit-meta-keywords').value = c.seo.metaKeywords || '';
+                const seoLink = document.getElementById('cruise-seo-preview-link');
+                if (seoLink && c.seo.canonicalUrl) {
+                    seoLink.href = c.seo.canonicalUrl;
+                    seoLink.style.display = 'inline-flex';
+                }
+            }
+            if (cruiseAmenityPicker && c.amenities) {
+                cruiseAmenityPicker.setSelected(c.amenities);
+            }
+            renderCruiseMapPreview();
         } catch (err) {
             Popup.show('Lỗi', 'Lỗi tải dữ liệu du thuyền.', 'error');
         }
@@ -318,6 +402,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const origText = btn.innerText;
         btn.innerText = 'Đang lưu...'; btn.disabled = true;
 
+        const latRaw = parseFloat(document.getElementById('edit-lat')?.value || '');
+        const lngRaw = parseFloat(document.getElementById('edit-lng')?.value || '');
         const data = {
             destinationId: parseInt(document.getElementById('edit-dest').value) || 1,
             name: document.getElementById('edit-name').value.trim(),
@@ -326,7 +412,14 @@ document.addEventListener('DOMContentLoaded', () => {
             description: document.getElementById('edit-desc').value.trim(),
             thumbnailUrl: document.getElementById('edit-thumb').value.trim(),
             isActive: isCruiseActive,
-            galleryUrls: currentGalleryUrls
+            galleryUrls: currentGalleryUrls,
+            mapUrl: (document.getElementById('edit-map-url')?.value || '').trim() || null,
+            latitude: isNaN(latRaw) ? null : latRaw,
+            longitude: isNaN(lngRaw) ? null : lngRaw,
+            metaTitle: (document.getElementById('edit-meta-title')?.value || '').trim() || null,
+            metaDescription: (document.getElementById('edit-meta-desc')?.value || '').trim() || null,
+            metaKeywords: (document.getElementById('edit-meta-keywords')?.value || '').trim() || null,
+            amenityIds: cruiseAmenityPicker ? cruiseAmenityPicker.getSelectedIds() : null
         };
 
         if (!data.name) { Popup.show('Thiếu thông tin', 'Vui lòng nhập tên du thuyền.', 'error'); btn.innerText = origText; btn.disabled = false; return; }
@@ -529,6 +622,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 </td>
             </tr>
         `).join('');
+        if (window.DtvPaginate) window.DtvPaginate.paginateList({ container: tbody, pageSize: 5, stateKey: 'cruise-schedules' });
     }
 
     document.getElementById('btn-add-schedule').addEventListener('click', () => {

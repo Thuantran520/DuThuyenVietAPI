@@ -45,7 +45,7 @@ public class PopupAdsController : ControllerBase
     /// Lấy toàn bộ quảng cáo cho trang quản trị (Admin/Staff)
     /// </summary>
     [HttpGet]
-    [Authorize(Roles = "Admin,Manager,Staff")]
+    [Authorize(Roles = "Admin,Manager,Merchandiser,Staff")]
     public async Task<IActionResult> GetAllAds()
     {
         try
@@ -67,7 +67,7 @@ public class PopupAdsController : ControllerBase
     /// Lấy chi tiết 1 quảng cáo
     /// </summary>
     [HttpGet("{id}")]
-    [Authorize(Roles = "Admin,Manager,Staff")]
+    [Authorize(Roles = "Admin,Manager,Merchandiser,Staff")]
     public async Task<IActionResult> GetAdById(int id)
     {
         var ad = await _context.PopupAds.FindAsync(id);
@@ -89,13 +89,32 @@ public class PopupAdsController : ControllerBase
         public string BodyColor { get; set; } = "#475569";
         public string BackgroundColor { get; set; } = "#ffffff";
         public bool IsActive { get; set; } = true;
+        public int? PromotionId { get; set; }
+    }
+
+    private async Task<int?> ResolvePromotionIdAsync(int? explicitPromotionId, string? promoCode)
+    {
+        if (explicitPromotionId.HasValue)
+        {
+            var exists = await _context.Promotions.AnyAsync(p => p.PromotionId == explicitPromotionId.Value);
+            if (exists) return explicitPromotionId.Value;
+        }
+        if (!string.IsNullOrWhiteSpace(promoCode))
+        {
+            var normalized = promoCode.Trim().ToUpper();
+            return await _context.Promotions
+                .Where(p => p.Code.ToUpper() == normalized)
+                .Select(p => (int?)p.PromotionId)
+                .FirstOrDefaultAsync();
+        }
+        return null;
     }
 
     /// <summary>
     /// Tạo mới Popup Quảng Cáo
     /// </summary>
     [HttpPost]
-    [Authorize(Roles = "Admin,Manager,Staff")]
+    [Authorize(Roles = "Admin,Manager,Merchandiser,Staff")]
     public async Task<IActionResult> CreateAd([FromBody] PopupAdDTO dto)
     {
         try
@@ -105,6 +124,7 @@ public class PopupAdsController : ControllerBase
                 return BadRequest(new { message = "Tiêu đề quảng cáo không được để trống." });
             }
 
+            var promoCode = dto.PromoCode?.Trim().ToUpper();
             var ad = new PopupAd
             {
                 Title = dto.Title.Trim(),
@@ -112,7 +132,8 @@ public class PopupAdsController : ControllerBase
                 ImageUrl = dto.ImageUrl?.Trim(),
                 LinkUrl = dto.LinkUrl?.Trim(),
                 LinkText = string.IsNullOrWhiteSpace(dto.LinkText) ? "Khám phá ngay" : dto.LinkText.Trim(),
-                PromoCode = dto.PromoCode?.Trim().ToUpper(),
+                PromoCode = promoCode,
+                PromotionId = await ResolvePromotionIdAsync(dto.PromotionId, promoCode),
                 Position = string.IsNullOrWhiteSpace(dto.Position) ? "center" : dto.Position.Trim().ToLower(),
                 FontFamily = string.IsNullOrWhiteSpace(dto.FontFamily) ? "Inter" : dto.FontFamily.Trim(),
                 TitleColor = string.IsNullOrWhiteSpace(dto.TitleColor) ? "#0f172a" : dto.TitleColor.Trim(),
@@ -137,7 +158,7 @@ public class PopupAdsController : ControllerBase
     /// Cập nhật Popup Quảng Cáo
     /// </summary>
     [HttpPut("{id}")]
-    [Authorize(Roles = "Admin,Manager,Staff")]
+    [Authorize(Roles = "Admin,Manager,Merchandiser,Staff")]
     public async Task<IActionResult> UpdateAd(int id, [FromBody] PopupAdDTO dto)
     {
         try
@@ -150,12 +171,14 @@ public class PopupAdsController : ControllerBase
                 return BadRequest(new { message = "Tiêu đề quảng cáo không được để trống." });
             }
 
+            var promoCode = dto.PromoCode?.Trim().ToUpper();
             ad.Title = dto.Title.Trim();
             ad.Description = dto.Description?.Trim();
             ad.ImageUrl = dto.ImageUrl?.Trim();
             ad.LinkUrl = dto.LinkUrl?.Trim();
             ad.LinkText = string.IsNullOrWhiteSpace(dto.LinkText) ? "Khám phá ngay" : dto.LinkText.Trim();
-            ad.PromoCode = dto.PromoCode?.Trim().ToUpper();
+            ad.PromoCode = promoCode;
+            ad.PromotionId = await ResolvePromotionIdAsync(dto.PromotionId, promoCode);
             ad.Position = string.IsNullOrWhiteSpace(dto.Position) ? "center" : dto.Position.Trim().ToLower();
             ad.FontFamily = string.IsNullOrWhiteSpace(dto.FontFamily) ? "Inter" : dto.FontFamily.Trim();
             ad.TitleColor = string.IsNullOrWhiteSpace(dto.TitleColor) ? "#0f172a" : dto.TitleColor.Trim();
@@ -176,7 +199,7 @@ public class PopupAdsController : ControllerBase
     /// Bật / Tắt trạng thái hiển thị của Popup
     /// </summary>
     [HttpPatch("{id}/toggle")]
-    [Authorize(Roles = "Admin,Manager,Staff")]
+    [Authorize(Roles = "Admin,Manager,Merchandiser,Staff")]
     public async Task<IActionResult> ToggleAdStatus(int id)
     {
         try
@@ -199,7 +222,7 @@ public class PopupAdsController : ControllerBase
     /// Xóa Popup Quảng Cáo
     /// </summary>
     [HttpDelete("{id}")]
-    [Authorize(Roles = "Admin,Manager,Staff")]
+    [Authorize(Roles = "Admin,Manager,Merchandiser,Staff")]
     public async Task<IActionResult> DeleteAd(int id)
     {
         try

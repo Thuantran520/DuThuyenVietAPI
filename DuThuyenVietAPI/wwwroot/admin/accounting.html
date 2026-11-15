@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kế Toán &amp; Đối Soát Doanh Thu - Du Thuyền Việt</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/admin.css?v=2">
+    <link rel="stylesheet" href="/css/layout.css">
+    <link rel="stylesheet" href="/css/popup.css">
+    <style>
+        .acc-header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; margin-bottom:24px; }
+        .acc-kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:16px; margin-bottom:24px; }
+        .acc-kpi-card { background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:18px; box-shadow:0 2px 10px rgba(0,0,0,0.03); }
+        .acc-kpi-card .label { font-size:0.85rem; color:#64748b; font-weight:500; }
+        .acc-kpi-card .val { font-size:1.5rem; font-weight:700; color:#0f172a; margin-top:6px; }
+        .acc-kpi-card .sub { font-size:0.78rem; color:#64748b; margin-top:4px; }
+        .acc-two-col { display:grid; grid-template-columns:1fr 1.3fr; gap:20px; margin-bottom:24px; }
+        @media (max-width:960px){ .acc-two-col { grid-template-columns:1fr; } }
+        .acc-filters { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:16px; }
+        .acc-filters input, .acc-filters select { padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.9rem; background:#fff; }
+        .badge-type { padding:4px 10px; border-radius:20px; font-size:0.78rem; font-weight:700; display:inline-flex; align-items:center; justify-content:center; white-space:nowrap !important; width:max-content; }
+        .badge-cruise { background:#e0f2fe; color:#0369a1; }
+        .badge-hotel { background:#fef3c7; color:#b45309; }
+        .status-pill { padding:4px 10px; border-radius:999px; font-size:0.78rem; font-weight:600; display:inline-flex; align-items:center; justify-content:center; white-space:nowrap !important; width:max-content; }
+        .st-Confirmed { background:#dcfce7; color:#15803d; }
+        .st-Pending, .st-AwaitingConfirmation { background:#fef3c7; color:#b45309; }
+        .st-Cancelled { background:#fee2e2; color:#b91c1c; }
+        @media print {
+            header, footer, .breadcrumbs-container, .no-print { display:none !important; }
+            .card { box-shadow:none !important; border:1px solid #cbd5e1 !important; }
+        }
+    </style>
+</head>
+<body>
+    <header class="main-header"></header>
+
+    <div class="breadcrumbs-container">
+        <div class="container">
+            <ul class="breadcrumbs">
+                <li><a href="/index.html">Trang chủ</a></li>
+                <li class="active">Kế Toán &amp; Tài Chính</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="container py-5">
+        <div class="acc-header">
+            <div>
+                <h1 style="font-size:1.8rem; color:#0f172a; margin:0 0 6px;">Kế Toán &amp; Đối Soát Doanh Thu</h1>
+                <p style="color:#64748b; margin:0;">Workspace riêng cho Kế toán — tổng hợp doanh thu Du thuyền &amp; Khách sạn Hạ Long, đối soát cổng thanh toán và sổ cái giao dịch.</p>
+            </div>
+            <div class="no-print" style="display:flex; gap:10px; flex-wrap:wrap;">
+                <button class="btn btn-outline" onclick="exportLedgerCsv()">Xuất Sổ Cái (CSV)</button>
+                <button class="btn btn-primary" onclick="window.print()">In Báo Cáo Tài Chính</button>
+            </div>
+        </div>
+
+        <!-- BỘ LỌC KỲ BÁO CÁO -->
+        <div class="card no-print" style="padding:16px 20px; margin-bottom:22px;">
+            <div class="acc-filters" style="margin-bottom:0;">
+                <label style="font-weight:600; color:#334155;">Kỳ đối soát:</label>
+                <input type="date" id="filterFrom">
+                <span>đến</span>
+                <input type="date" id="filterTo">
+                <button class="btn btn-primary" onclick="refreshAccountingDashboard()">Cập Nhật Số Liệu</button>
+                <button class="btn btn-outline" onclick="resetDateFilters()">Toàn Thời Gian</button>
+            </div>
+        </div>
+
+        <!-- KPI DOANH THU -->
+        <div class="acc-kpi-grid">
+            <div class="acc-kpi-card">
+                <div class="label">Doanh Thu Đã Xác Nhận</div>
+                <div class="val" id="kpiConfirmedRev" style="color:#0d9488;">0 ₫</div>
+                <div class="sub" id="kpiConfirmedCount">0 đơn đã thanh toán</div>
+            </div>
+            <div class="acc-kpi-card">
+                <div class="label">Doanh Thu Du Thuyền</div>
+                <div class="val" id="kpiCruiseRev" style="color:#0369a1;">0 ₫</div>
+                <div class="sub">Nhánh sản phẩm Du thuyền</div>
+            </div>
+            <div class="acc-kpi-card">
+                <div class="label">Doanh Thu Khách Sạn</div>
+                <div class="val" id="kpiHotelRev" style="color:#b45309;">0 ₫</div>
+                <div class="sub">Nhánh Khách sạn Hạ Long</div>
+            </div>
+            <div class="acc-kpi-card">
+                <div class="label">Công Nợ / Chờ Xác Nhận</div>
+                <div class="val" id="kpiPendingRev" style="color:#d97706;">0 ₫</div>
+                <div class="sub" id="kpiPendingCount">0 đơn chờ đối soát</div>
+            </div>
+            <div class="acc-kpi-card">
+                <div class="label">Đơn Dùng Mã Khuyến Mãi</div>
+                <div class="val" id="kpiPromoCount" style="color:#6366f1;">0</div>
+                <div class="sub" id="kpiCancelledCount">0 đơn đã hủy</div>
+            </div>
+        </div>
+
+        <!-- TỔNG HỢP KÊNH THANH TOÁN & BIẾN ĐỘNG THEO THÁNG -->
+        <div class="acc-two-col">
+            <div class="card" style="padding:20px;">
+                <h3 style="margin:0 0 14px;">Đối Soát Theo Phương Thức Thanh Toán</h3>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Cổng Thanh Toán</th>
+                                <th style="text-align:right;">Số Giao Dịch</th>
+                                <th style="text-align:right;">Tổng Tiền</th>
+                            </tr>
+                        </thead>
+                        <tbody id="paymentMethodsBody">
+                            <tr><td colspan="3" style="text-align:center;color:#64748b;">Đang tải...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card" style="padding:20px;">
+                <h3 style="margin:0 0 14px;">Doanh Thu Theo Tháng (Du Thuyền vs Khách Sạn)</h3>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Tháng</th>
+                                <th style="text-align:right;">Số Đơn</th>
+                                <th style="text-align:right;">Du Thuyền</th>
+                                <th style="text-align:right;">Khách Sạn</th>
+                                <th style="text-align:right;">Tổng Cộng</th>
+                            </tr>
+                        </thead>
+                        <tbody id="monthlyTrendBody">
+                            <tr><td colspan="5" style="text-align:center;color:#64748b;">Đang tải...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- SỔ CÁI GIAO DỊCH CHI TIẾT -->
+        <div class="card" style="padding:24px; margin-bottom:24px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+                <h3 style="margin:0;">Sổ Cái Giao Dịch &amp; Hóa Đơn</h3>
+                <div class="acc-filters no-print" style="margin-bottom:0;">
+                    <select id="ledgerType" onchange="loadLedger()">
+                        <option value="All">Tất cả loại hình</option>
+                        <option value="Cruise">Chỉ Du thuyền</option>
+                        <option value="Hotel">Chỉ Khách sạn</option>
+                    </select>
+                    <select id="ledgerStatus" onchange="loadLedger()">
+                        <option value="All">Tất cả trạng thái</option>
+                        <option value="Confirmed">Đã xác nhận</option>
+                        <option value="Pending">Chờ thanh toán</option>
+                        <option value="AwaitingConfirmation">Chờ xác nhận CK</option>
+                        <option value="Cancelled">Đã hủy</option>
+                    </select>
+                    <select id="ledgerMethod" onchange="loadLedger()">
+                        <option value="All">Mọi phương thức</option>
+                        <option value="VNPay">VNPay</option>
+                        <option value="PayPal">PayPal</option>
+                        <option value="VietQR">VietQR</option>
+                        <option value="BankTransfer">Chuyển khoản</option>
+                    </select>
+                    <input type="text" id="ledgerSearch" placeholder="Tìm mã đơn / khách..." oninput="renderLedgerTable()">
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Mã Đơn</th>
+                            <th>Loại</th>
+                            <th>Sản Phẩm &amp; Hạng Phòng</th>
+                            <th>Khách Hàng</th>
+                            <th>Cổng TT / Mã GD</th>
+                            <th>Mã KM</th>
+                            <th style="text-align:right;">Tổng Tiền</th>
+                            <th>Trạng Thái</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ledgerBody">
+                        <tr><td colspan="8" style="text-align:center;color:#64748b;">Đang tải sổ cái...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- DANH SÁCH MÃ KHUYẾN MÃI ĐANG ÁP DỤNG -->
+        <div class="card" style="padding:24px;">
+            <h3 style="margin:0 0 14px;">Theo Dõi Mã Khuyến Mãi &amp; Chiết Khấu</h3>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Mã Code</th>
+                            <th>Mô Tả</th>
+                            <th>Mức Giảm</th>
+                            <th>Ngày Bắt Đầu</th>
+                            <th>Đã Dùng / Giới Hạn</th>
+                            <th>Hạn Sử Dụng</th>
+                            <th>Trạng Thái</th>
+                        </tr>
+                    </thead>
+                    <tbody id="promoAccountingBody">
+                        <tr><td colspan="7" style="text-align:center;color:#64748b;">Đang tải khuyến mãi...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <footer class="main-footer"></footer>
+    <script src="/js/popup.js"></script>
+    <script src="/js/navigation.js?v=26"></script>
+    <script src="/js/accounting.js?v=2"></script>
+</body>
+</html>

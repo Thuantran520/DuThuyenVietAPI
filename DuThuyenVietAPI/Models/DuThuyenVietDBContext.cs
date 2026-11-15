@@ -29,6 +29,14 @@ public partial class DuThuyenVietDBContext : IdentityDbContext<ApplicationUser>
 
     public virtual DbSet<Destination> Destinations { get; set; }
 
+    public virtual DbSet<Product> Products { get; set; }
+
+    public virtual DbSet<Hotel> Hotels { get; set; }
+
+    public virtual DbSet<HotelRoomType> HotelRoomTypes { get; set; }
+
+    public virtual DbSet<HotelImage> HotelImages { get; set; }
+
     public virtual DbSet<Payment> Payments { get; set; }
 
     public virtual DbSet<Promotion> Promotions { get; set; }
@@ -46,6 +54,8 @@ public partial class DuThuyenVietDBContext : IdentityDbContext<ApplicationUser>
     public virtual DbSet<ScheduleCabinInventory> ScheduleCabinInventories { get; set; }
 
     public virtual DbSet<StoredImage> StoredImages { get; set; }
+
+    public virtual DbSet<NewsletterSubscriber> NewsletterSubscribers { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -66,6 +76,125 @@ public partial class DuThuyenVietDBContext : IdentityDbContext<ApplicationUser>
         modelBuilder.Entity<Cruise>().Property(e => e.AverageRating).HasColumnType("decimal(3,1)");
         modelBuilder.Entity<Payment>().Property(e => e.Amount).HasColumnType("decimal(18,2)");
         modelBuilder.Entity<ScheduleCabinInventory>().Property(e => e.PriceOverride).HasColumnType("decimal(18,2)");
+
+        // Sync Foreign Keys & Join Tables with SQL Server Schema
+        modelBuilder.Entity<Cruise>()
+            .HasMany(c => c.Amenities)
+            .WithMany(a => a.Cruises)
+            .UsingEntity<Dictionary<string, object>>(
+                "CruiseAmenities",
+                j => j.HasOne<Amenity>().WithMany().HasForeignKey("AmenityId").HasConstraintName("FK_CruiseAmenities_Amenities"),
+                j => j.HasOne<Cruise>().WithMany().HasForeignKey("CruiseId").HasConstraintName("FK_CruiseAmenities_Cruises"),
+                j => j.HasKey("CruiseId", "AmenityId"));
+
+        modelBuilder.Entity<Booking>()
+            .HasOne(b => b.User)
+            .WithMany(u => u.Bookings)
+            .HasForeignKey(b => b.UserId)
+            .HasConstraintName("FK_Bookings_AspNetUsers_UserId")
+            .OnDelete(DeleteBehavior.NoAction);
+
+        modelBuilder.Entity<Review>()
+            .HasOne(r => r.User)
+            .WithMany(u => u.Reviews)
+            .HasForeignKey(r => r.UserId)
+            .HasConstraintName("FK_Reviews_AspNetUsers_UserId")
+            .OnDelete(DeleteBehavior.NoAction);
+
+        modelBuilder.Entity<Review>()
+            .HasOne(r => r.StaffReplyUser)
+            .WithMany(u => u.StaffReplies)
+            .HasForeignKey(r => r.StaffReplyUserId)
+            .HasConstraintName("FK_Reviews_AspNetUsers_StaffReplyUserId")
+            .OnDelete(DeleteBehavior.NoAction);
+
+        modelBuilder.Entity<BlogPost>()
+            .HasOne(p => p.Author)
+            .WithMany(u => u.BlogPosts)
+            .HasForeignKey(p => p.AuthorId)
+            .HasConstraintName("FK_BlogPosts_AspNetUsers_AuthorId")
+            .OnDelete(DeleteBehavior.NoAction);
+
+        modelBuilder.Entity<ChatConversation>()
+            .HasOne(c => c.User)
+            .WithMany(u => u.ChatConversations)
+            .HasForeignKey(c => c.UserId)
+            .HasConstraintName("FK_ChatConversations_AspNetUsers_UserId")
+            .OnDelete(DeleteBehavior.NoAction);
+
+        modelBuilder.Entity<ChatConversation>()
+            .HasOne(c => c.AssignedStaff)
+            .WithMany(u => u.AssignedChatConversations)
+            .HasForeignKey(c => c.AssignedStaffId)
+            .HasConstraintName("FK_ChatConversations_AspNetUsers_AssignedStaffId")
+            .OnDelete(DeleteBehavior.NoAction);
+
+        modelBuilder.Entity<PopupAd>()
+            .HasOne(ad => ad.Promotion)
+            .WithMany(p => p.PopupAds)
+            .HasForeignKey(ad => ad.PromotionId)
+            .HasConstraintName("FK_PopupAds_Promotions")
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // Products (Supertype) -> Cruises & Hotels (Subtypes)
+        modelBuilder.Entity<Product>().Property(e => e.StartingPrice).HasColumnType("decimal(18,2)");
+        modelBuilder.Entity<Product>().Property(e => e.AverageRating).HasColumnType("decimal(3,1)");
+        modelBuilder.Entity<Product>().Property(e => e.Latitude).HasColumnType("decimal(9,6)");
+        modelBuilder.Entity<Product>().Property(e => e.Longitude).HasColumnType("decimal(9,6)");
+        modelBuilder.Entity<Hotel>().Property(e => e.AverageRating).HasColumnType("decimal(3,1)");
+        modelBuilder.Entity<Hotel>().Property(e => e.DistanceToBayKm).HasColumnType("decimal(5,2)");
+        modelBuilder.Entity<HotelRoomType>().Property(e => e.PricePerNight).HasColumnType("decimal(18,2)");
+
+        modelBuilder.Entity<Product>()
+            .HasOne(p => p.Destination)
+            .WithMany(d => d.Products)
+            .HasForeignKey(p => p.DestinationId)
+            .HasConstraintName("FK_Products_Destinations")
+            .OnDelete(DeleteBehavior.NoAction);
+
+        modelBuilder.Entity<Cruise>()
+            .HasOne(c => c.Product)
+            .WithOne(p => p.Cruise)
+            .HasForeignKey<Cruise>(c => c.ProductId)
+            .HasConstraintName("FK_Cruises_Products")
+            .OnDelete(DeleteBehavior.NoAction);
+
+        modelBuilder.Entity<Hotel>()
+            .HasOne(h => h.Product)
+            .WithOne(p => p.Hotel)
+            .HasForeignKey<Hotel>(h => h.ProductId)
+            .HasConstraintName("FK_Hotels_Products")
+            .OnDelete(DeleteBehavior.NoAction);
+
+        modelBuilder.Entity<Hotel>()
+            .HasOne(h => h.Destination)
+            .WithMany(d => d.Hotels)
+            .HasForeignKey(h => h.DestinationId)
+            .HasConstraintName("FK_Hotels_Destinations")
+            .OnDelete(DeleteBehavior.NoAction);
+
+        modelBuilder.Entity<Hotel>()
+            .HasMany(h => h.Amenities)
+            .WithMany(a => a.Hotels)
+            .UsingEntity<Dictionary<string, object>>(
+                "HotelAmenities",
+                j => j.HasOne<Amenity>().WithMany().HasForeignKey("AmenityId").HasConstraintName("FK_HotelAmenities_Amenities"),
+                j => j.HasOne<Hotel>().WithMany().HasForeignKey("HotelId").HasConstraintName("FK_HotelAmenities_Hotels"),
+                j => j.HasKey("HotelId", "AmenityId"));
+
+        modelBuilder.Entity<Booking>()
+            .HasOne(b => b.Product)
+            .WithMany(p => p.Bookings)
+            .HasForeignKey(b => b.ProductId)
+            .HasConstraintName("FK_Bookings_Products")
+            .OnDelete(DeleteBehavior.NoAction);
+
+        modelBuilder.Entity<Booking>()
+            .HasOne(b => b.HotelRoomType)
+            .WithMany(r => r.Bookings)
+            .HasForeignKey(b => b.HotelRoomTypeId)
+            .HasConstraintName("FK_Bookings_HotelRoomTypes")
+            .OnDelete(DeleteBehavior.NoAction);
 
         OnModelCreatingPartial(modelBuilder);
     }

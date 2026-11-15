@@ -44,14 +44,17 @@ main {
     display: flex !important;
     justify-content: space-between !important;
     align-items: center !important;
-    max-width: 1200px !important;
-    margin: 0 auto !important;
-    padding: 0 20px !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 36px !important;
     width: 100% !important;
     box-sizing: border-box !important;
+    gap: 24px !important;
 }
 
 .main-header .logo {
+    order: 1 !important;
+    margin-right: auto !important;
     font-family: 'Playfair Display', serif !important;
     font-size: 26px !important;
     font-weight: 700 !important;
@@ -60,6 +63,7 @@ main {
     letter-spacing: 0.5px !important;
     transition: transform 0.2s ease !important;
     display: inline-block !important;
+    flex-shrink: 0 !important;
 }
 
 .main-header .logo:hover {
@@ -67,9 +71,13 @@ main {
 }
 
 .main-header nav {
+    order: 2 !important;
+    margin-left: auto !important;
     display: flex !important;
     align-items: center !important;
-    gap: 24px !important;
+    justify-content: flex-end !important;
+    gap: 22px !important;
+    flex-wrap: wrap !important;
 }
 
 .main-header nav a {
@@ -78,9 +86,10 @@ main {
     color: #1f2937 !important; /* var(--text-heading) */
     text-decoration: none !important;
     position: relative !important;
-    padding: 4px 0 !important;
+    padding: 4px 2px !important;
     transition: color 0.25s ease !important;
     margin: 0 !important; /* Override legacy margin-left */
+    white-space: nowrap !important;
 }
 
 .main-header nav a::after {
@@ -176,9 +185,9 @@ main {
 }
 
 .breadcrumbs-container .container {
-    max-width: 1200px !important;
+    max-width: 1760px !important;
     margin: 0 auto !important;
-    padding: 0 20px !important;
+    padding: 0 clamp(24px, 3.5vw, 56px) !important;
     width: 100% !important;
     box-sizing: border-box !important;
 }
@@ -504,6 +513,67 @@ button img,
     margin-right: 8px !important;
     vertical-align: -0.22em !important;
     box-sizing: border-box !important;
+}
+
+/* Căn tâm tuyệt đối cho mọi nút đóng & nút chỉ chứa icon (khắc phục lỗi lệch trái do margin-right: 8px) */
+.modal-close-icon,
+.lightbox-close,
+.btn-close-modal,
+#dtv-greeting-close,
+#btnCloseChat,
+#btnCloseModal,
+#btnAdminClosePreview,
+#btnCloseSysIconModal,
+#btnCloseNewsletterModal,
+#btnCloseAdModal,
+#btnCloseAdFloat {
+    padding: 0 !important;
+    margin: 0 !important;
+    line-height: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    box-sizing: border-box !important;
+}
+
+.modal-close-icon img,
+.modal-close-icon .app-icon,
+.modal-close-icon .app-icon-sm,
+.lightbox-close img,
+.lightbox-close .app-icon,
+.lightbox-close .app-icon-sm,
+.btn-close-modal img,
+.btn-close-modal .app-icon,
+#dtv-greeting-close img,
+#dtv-greeting-close svg,
+#btnCloseChat img,
+#btnCloseChat svg,
+#btnSendMsg img,
+#btnSendMsg svg,
+[id*="Close"] img,
+[id*="Close"] svg,
+[id*="close"] img,
+[id*="close"] svg,
+[class*="close"] img,
+[class*="close"] svg,
+button[title*="Đóng"] img,
+button[title*="Đóng"] .app-icon,
+button[title*="Đóng"] .app-icon-sm,
+button[title*="Xóa lọc"] img,
+button[title*="Xóa lọc"] .app-icon-sm,
+button[title*="Sao chép"] img,
+button[title*="Sao chép"] .app-icon,
+button[onclick*="removeGalleryImage"] img,
+button[onclick*="removeGalleryImage"] .app-icon-sm,
+button[onclick*="clearDateFilters"] img,
+button[onclick*="clearDateFilters"] .app-icon-sm,
+.icon-only-btn img,
+.icon-only-btn .app-icon,
+.icon-only-btn .app-icon-sm {
+    margin: 0 !important;
+    margin-right: 0 !important;
+    vertical-align: middle !important;
+    display: block !important;
 }
 
 .modal-title .app-icon {

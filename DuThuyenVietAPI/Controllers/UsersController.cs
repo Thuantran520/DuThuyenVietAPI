@@ -9,7 +9,7 @@ namespace DuThuyenVietAPI.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
-[Authorize(Roles = "Admin,Manager,Staff,Accountant")]
+[Authorize(Roles = "Admin,Manager,Staff,Accountant,IT")]
 public class UsersController : ControllerBase
 {
     private readonly UserManager<ApplicationUser> _userManager;
@@ -46,20 +46,23 @@ public class UsersController : ControllerBase
     public class AssignRoleReq { public string Role { get; set; } = string.Empty; }
 
     [HttpPost("{id}/assign-role")]
-    [Authorize(Roles = "Admin,Manager")]
+    [Authorize(Roles = "Admin,Manager,IT")]
     public async Task<IActionResult> AssignRole(string id, [FromBody] AssignRoleReq req)
     {
         var user = await _userManager.FindByIdAsync(id);
         if (user == null) return NotFound("Không tìm thấy user.");
 
         string newRole = req.Role;
-        var validRoles = new[] { "Admin", "Manager", "Accountant", "Staff", "Customer" };
+        var validRoles = new[] { "Admin", "Manager", "Accountant", "Merchandiser", "IT", "Staff", "Customer" };
         if (!validRoles.Contains(newRole)) return BadRequest("Role không hợp lệ.");
 
         var callerRoles = User.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList();
         bool isAdmin = callerRoles.Contains("Admin");
 
-        if (!isAdmin && (newRole == "Admin" || newRole == "Manager" || newRole == "Accountant"))
+        // Chỉ Admin mới được cấp quyền Admin, hoặc nâng cấp thành Admin
+        if (!isAdmin && newRole == "Admin")
+            return Forbid();
+        if (!isAdmin && !callerRoles.Contains("IT") && (newRole == "Manager" || newRole == "Accountant" || newRole == "IT"))
             return Forbid();
 
         if (!await _roleManager.RoleExistsAsync(newRole))
@@ -116,9 +119,12 @@ public class UsersController : ControllerBase
 
         var callerRoles = User.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList();
         bool isAdmin = callerRoles.Contains("Admin");
+        bool isIT = callerRoles.Contains("IT");
 
-        if (!isTargetCustomer && !isAdmin)
-            return Forbid(); // Chỉ Admin mới đổi mk được cho staff/manager
+        if (!isTargetCustomer && !isAdmin && !isIT)
+            return Forbid(); // Admin hoặc IT mới reset mật khẩu nội bộ, không cho IT reset Admin
+        if (isIT && !isAdmin && targetRoles.Contains("Admin"))
+            return Forbid();
 
         var token = await _userManager.GeneratePasswordResetTokenAsync(targetUser);
         var result = await _userManager.ResetPasswordAsync(targetUser, token, req.NewPassword);
@@ -142,8 +148,8 @@ public class UsersController : ControllerBase
         foreach (var u in users)
         {
             var roles = await _userManager.GetRolesAsync(u);
-            // Lọc ra các tài khoản thuộc bộ phận vận hành (Admin, Manager, Accountant, Staff)
-            var staffRoles = roles.Where(r => new[] { "Admin", "Manager", "Accountant", "Staff" }.Contains(r)).ToList();
+            // Lọc ra các tài khoản thuộc bộ phận vận hành
+            var staffRoles = roles.Where(r => new[] { "Admin", "Manager", "Accountant", "Merchandiser", "IT", "Staff" }.Contains(r)).ToList();
             if (!staffRoles.Any()) continue;
 
             // Lấy tất cả cuộc trò chuyện mà nhân viên này phụ trách hoặc giải quyết
@@ -180,7 +186,9 @@ public class UsersController : ControllerBase
 
             string primaryRole = staffRoles.Contains("Admin") ? "Admin" :
                                  staffRoles.Contains("Manager") ? "Manager" :
-                                 staffRoles.Contains("Accountant") ? "Accountant" : "Staff";
+                                 staffRoles.Contains("Accountant") ? "Accountant" :
+                                 staffRoles.Contains("Merchandiser") ? "Merchandiser" :
+                                 staffRoles.Contains("IT") ? "IT" : "Staff";
 
             staffStats.Add(new
             {

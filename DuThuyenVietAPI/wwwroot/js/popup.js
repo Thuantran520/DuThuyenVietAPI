@@ -14,32 +14,32 @@ window.Popup = (function() {
         }
         if (!modalOverlay) {
             modalOverlay = document.createElement('div');
+            modalOverlay.id = 'dtv-popup-overlay';
             modalOverlay.className = 'modal-overlay';
             modalOverlay.innerHTML = `
                 <div class="modal-card">
-                    <button class="modal-close-icon" id="modal-close-icon" title="Đóng"><img src="/images/icons/close.png" class="app-icon-sm" alt="✕"></button>
-                    <h3 class="modal-title" id="modal-title"></h3>
-                    <div class="modal-body" id="modal-body"></div>
-                    <input type="text" class="modal-input" id="modal-input" style="display: none;">
-                    <textarea class="modal-input modal-textarea" id="modal-textarea" style="display: none; min-height: 100px; resize: vertical; line-height: 1.5;"></textarea>
+                    <button type="button" class="modal-close-icon" id="dtv-popup-close" title="Đóng"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block;margin:0 !important;flex-shrink:0;pointer-events:none;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+                    <h3 class="modal-title" id="dtv-popup-title"></h3>
+                    <div class="modal-body" id="dtv-popup-body"></div>
+                    <input type="text" class="modal-input" id="dtv-popup-input" style="display: none;">
+                    <textarea class="modal-input modal-textarea" id="dtv-popup-textarea" style="display: none; min-height: 100px; resize: vertical; line-height: 1.5;"></textarea>
                     <div class="modal-actions">
-                        <button class="modal-btn modal-btn-cancel" id="modal-cancel">Hủy</button>
-                        <button class="modal-btn modal-btn-confirm" id="modal-confirm">Xác nhận</button>
+                        <button type="button" class="modal-btn modal-btn-cancel" id="dtv-popup-cancel">Hủy</button>
+                        <button type="button" class="modal-btn modal-btn-confirm" id="dtv-popup-confirm">Xác nhận</button>
                     </div>
                 </div>
             `;
             document.body.appendChild(modalOverlay);
             
-            document.getElementById('modal-cancel').addEventListener('click', () => {
+            modalOverlay.querySelector('#dtv-popup-cancel').addEventListener('click', () => {
                 close();
                 if (activeCancelCallback) activeCancelCallback();
             });
-            document.getElementById('modal-close-icon').addEventListener('click', () => {
+            modalOverlay.querySelector('#dtv-popup-close').addEventListener('click', () => {
                 close();
                 if (activeCancelCallback) activeCancelCallback();
             });
-            document.getElementById('modal-confirm').addEventListener('click', () => {
-                console.log("modal-confirm element clicked in DOM. activeConfirmCallback exists:", !!activeConfirmCallback);
+            modalOverlay.querySelector('#dtv-popup-confirm').addEventListener('click', () => {
                 if (activeConfirmCallback) activeConfirmCallback();
             });
             modalOverlay.addEventListener('click', (e) => {
@@ -51,30 +51,34 @@ window.Popup = (function() {
         }
     }
 
+    function getEl(id) {
+        return modalOverlay ? modalOverlay.querySelector('#' + id) : null;
+    }
+
     function close() {
         if (modalOverlay) {
             modalOverlay.classList.remove('show');
             setTimeout(() => {
-                const input = document.getElementById('modal-input');
+                const input = getEl('dtv-popup-input');
                 if (input) {
                     input.style.display = 'none';
                     input.value = '';
                     input.style.borderColor = '#d1d5db';
                 }
-                const textarea = document.getElementById('modal-textarea');
+                const textarea = getEl('dtv-popup-textarea');
                 if (textarea) {
                     textarea.style.display = 'none';
                     textarea.value = '';
                     textarea.style.borderColor = '#d1d5db';
                 }
-                const btnConfirm = document.getElementById('modal-confirm');
+                const btnConfirm = getEl('dtv-popup-confirm');
                 if (btnConfirm) {
                     btnConfirm.className = 'modal-btn modal-btn-confirm';
-                    btnConfirm.style.display = 'inline-block';
+                    btnConfirm.style.display = 'inline-flex';
                 }
-                const btnCancel = document.getElementById('modal-cancel');
+                const btnCancel = getEl('dtv-popup-cancel');
                 if (btnCancel) {
-                    btnCancel.style.display = 'inline-block';
+                    btnCancel.style.display = 'inline-flex';
                     btnCancel.innerText = 'Hủy';
                 }
                 activeConfirmCallback = null;
@@ -97,7 +101,7 @@ window.Popup = (function() {
         lightboxOverlay.innerHTML = `
             <div class="lightbox-backdrop"></div>
             <div class="lightbox-container">
-                <button class="lightbox-close" id="lightbox-close" title="Đóng (Esc)"><img src="/images/icons/close.png" class="app-icon-sm" alt="✕"></button>
+                <button type="button" class="lightbox-close" id="lightbox-close" title="Đóng (Esc)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block;margin:0 !important;flex-shrink:0;pointer-events:none;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
                 <button class="lightbox-nav lightbox-prev" id="lightbox-prev" title="Ảnh trước (←)">&#8249;</button>
                 <div class="lightbox-img-wrap">
                     <img id="lightbox-img" src="" alt="Gallery">
@@ -202,12 +206,25 @@ window.Popup = (function() {
         },
 
         confirm: function(title, message, onConfirm, isDanger = false, confirmBtnText = null) {
-            console.log("Popup.confirm triggered. Title:", title, "Message:", message);
             if(!modalOverlay) init();
-            document.getElementById('modal-title').innerHTML = title;
-            document.getElementById('modal-body').innerText = message;
+            const card = modalOverlay.querySelector('.modal-card');
+            if (card) card.classList.remove('gallery-modal');
+            getEl('dtv-popup-title').innerHTML = title;
+            getEl('dtv-popup-body').innerText = message;
             
-            const btnConfirm = document.getElementById('modal-confirm');
+            const input = getEl('dtv-popup-input');
+            if (input) input.style.display = 'none';
+            const textarea = getEl('dtv-popup-textarea');
+            if (textarea) textarea.style.display = 'none';
+
+            const btnCancel = getEl('dtv-popup-cancel');
+            if (btnCancel) {
+                btnCancel.style.display = 'inline-flex';
+                btnCancel.innerText = 'Hủy';
+            }
+
+            const btnConfirm = getEl('dtv-popup-confirm');
+            btnConfirm.style.display = 'inline-flex';
             btnConfirm.innerText = confirmBtnText || 'Xác nhận';
             if (isDanger) {
                 btnConfirm.className = 'modal-btn modal-btn-danger';
@@ -217,7 +234,6 @@ window.Popup = (function() {
             }
             
             activeConfirmCallback = () => {
-                console.log("activeConfirmCallback executing. Calling close() and onConfirm()...");
                 close();
                 if (onConfirm) onConfirm();
             };
@@ -228,19 +244,24 @@ window.Popup = (function() {
 
         info: function(title, htmlMessage) {
             if(!modalOverlay) init();
-            document.getElementById('modal-title').innerHTML = title;
-            document.getElementById('modal-body').innerHTML = htmlMessage;
+            const card = modalOverlay.querySelector('.modal-card');
+            if (card) card.classList.remove('gallery-modal');
+            getEl('dtv-popup-title').innerHTML = title;
+            getEl('dtv-popup-body').innerHTML = htmlMessage;
             
-            const btnConfirm = document.getElementById('modal-confirm');
+            const btnConfirm = getEl('dtv-popup-confirm');
             if (btnConfirm) btnConfirm.style.display = 'none';
             
-            const btnCancel = document.getElementById('modal-cancel');
-            if (btnCancel) btnCancel.innerText = 'Đóng';
+            const btnCancel = getEl('dtv-popup-cancel');
+            if (btnCancel) {
+                btnCancel.style.display = 'inline-flex';
+                btnCancel.innerText = 'Đóng';
+            }
             
-            const input = document.getElementById('modal-input');
+            const input = getEl('dtv-popup-input');
             if (input) input.style.display = 'none';
 
-            const textarea = document.getElementById('modal-textarea');
+            const textarea = getEl('dtv-popup-textarea');
             if (textarea) textarea.style.display = 'none';
 
             activeCancelCallback = () => { close(); };
@@ -251,11 +272,13 @@ window.Popup = (function() {
 
         prompt: function(title, message, placeholder, onComplete, isMultiline = false) {
             if(!modalOverlay) init();
-            document.getElementById('modal-title').innerHTML = title;
-            document.getElementById('modal-body').innerText = message;
+            const card = modalOverlay.querySelector('.modal-card');
+            if (card) card.classList.remove('gallery-modal');
+            getEl('dtv-popup-title').innerHTML = title;
+            getEl('dtv-popup-body').innerText = message;
             
-            const input = document.getElementById('modal-input');
-            const textarea = document.getElementById('modal-textarea');
+            const input = getEl('dtv-popup-input');
+            const textarea = getEl('dtv-popup-textarea');
             let activeInput = input;
 
             // Auto-detect multiline for replies, feedbacks, long texts
@@ -278,7 +301,14 @@ window.Popup = (function() {
                 }
             }
             
-            const btnConfirm = document.getElementById('modal-confirm');
+            const btnCancel = getEl('dtv-popup-cancel');
+            if (btnCancel) {
+                btnCancel.style.display = 'inline-flex';
+                btnCancel.innerText = 'Hủy';
+            }
+
+            const btnConfirm = getEl('dtv-popup-confirm');
+            btnConfirm.style.display = 'inline-flex';
             btnConfirm.className = 'modal-btn modal-btn-confirm';
             btnConfirm.innerText = 'Lưu';
             
@@ -300,12 +330,12 @@ window.Popup = (function() {
 
         gallery: function(title, imagesArray) {
             if(!modalOverlay) init();
-            document.getElementById('modal-title').innerHTML = title;
+            getEl('dtv-popup-title').innerHTML = title;
             
             const card = modalOverlay.querySelector('.modal-card');
             card.classList.add('gallery-modal');
 
-            const body = document.getElementById('modal-body');
+            const body = getEl('dtv-popup-body');
             
             if (!imagesArray || imagesArray.length === 0) {
                 body.innerHTML = '<p style="text-align:center; color:#64748b; padding:20px;">Không có ảnh nào.</p>';
@@ -322,13 +352,18 @@ window.Popup = (function() {
                 `;
             }
             
-            const input = document.getElementById('modal-input');
+            const input = getEl('dtv-popup-input');
             if (input) input.style.display = 'none';
-            const btnConfirm = document.getElementById('modal-confirm');
+            const textarea = getEl('dtv-popup-textarea');
+            if (textarea) textarea.style.display = 'none';
+            const btnConfirm = getEl('dtv-popup-confirm');
             if (btnConfirm) btnConfirm.style.display = 'none';
             
-            const btnCancel = document.getElementById('modal-cancel');
-            if (btnCancel) btnCancel.innerText = 'Đóng';
+            const btnCancel = getEl('dtv-popup-cancel');
+            if (btnCancel) {
+                btnCancel.style.display = 'inline-flex';
+                btnCancel.innerText = 'Đóng';
+            }
             
             activeCancelCallback = () => {
                 close();

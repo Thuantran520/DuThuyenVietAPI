@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thiết Lập Khách Sạn Hạ Long - Du Thuyền Việt</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/admin.css">
+    <link rel="stylesheet" href="/css/layout.css">
+    <link rel="stylesheet" href="/css/popup.css">
+    <link rel="stylesheet" href="/css/cruise-editor.css">
+    <script>
+        // @ts-nocheck
+        (function () {
+            try {
+                const t = localStorage.getItem('auth_token');
+                if (!t || t === 'null' || t === 'undefined') { window.location.replace('/login.html'); return; }
+                const p = JSON.parse(atob(t.split('.')[1]));
+                if (p.exp && p.exp * 1000 < Date.now()) { localStorage.removeItem('auth_token'); window.location.replace('/login.html'); return; }
+                const r = p['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] || p['role'] || '';
+                const roles = Array.isArray(r) ? r : [r.toString()];
+                if (!roles.some(x => ['admin', 'manager', 'merchandiser'].includes(x.toLowerCase()))) {
+                    window.location.replace('/admin/profile.html');
+                }
+            } catch {
+                localStorage.removeItem('auth_token');
+                window.location.replace('/login.html');
+            }
+        })();
+    </script>
+</head>
+<body>
+    <header class="main-header" id="main-header"></header>
+
+    <div class="breadcrumbs-container">
+        <div class="container">
+            <ul class="breadcrumbs">
+                <li><a href="/index.html">Trang chủ</a></li>
+                <li><a href="/admin/cruises.html?type=hotel">Quản lý Du Thuyền &amp; Khách Sạn</a></li>
+                <li class="active" id="breadcrumb-hotel-editor">Thêm Khách Sạn Mới</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- STICKY TOOLBAR -->
+    <div class="admin-toolbar">
+        <div class="container" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+            <div style="display:flex; align-items:center; gap:14px;">
+                <a href="/admin/cruises.html" class="btn btn-outline" style="text-decoration:none; padding:8px 14px;">← Danh sách</a>
+                <span style="font-weight:700; font-size:1.1rem; color:#0f172a;" id="hotel-editor-title">Thiết Lập Khách Sạn Mới</span>
+            </div>
+            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                <button type="button" class="btn btn-outline" id="btn-hotel-maintenance" style="display:none; padding:10px 18px; font-weight:600;">Đưa vào Bảo Trì</button>
+                <button type="button" class="btn btn-outline" id="btn-hotel-delete" style="display:none; padding:10px 16px; color:#dc2626; border-color:#fecaca; background:#fef2f2; font-weight:600;">Xóa Khách Sạn</button>
+                <button type="button" class="btn btn-amber" id="btn-save-hotel" style="padding:10px 26px; font-weight:700;">Lưu Khách Sạn</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="container py-5">
+        <!-- SECTION 1: THÔNG TIN KHÁCH SẠN -->
+        <div class="section-card">
+            <div style="display:grid; grid-template-columns:2fr 1fr; gap:36px;">
+                <div>
+                    <div class="form-field">
+                        <label class="form-label">TÊN KHÁCH SẠN / RESORT HẠ LONG *</label>
+                        <input type="text" id="hotel-name" class="editable-field" style="font-size:1.8rem; font-family:'Playfair Display',serif; font-weight:700; color:#0f172a;" placeholder="VD: Vinpearl Resort &amp; Spa Hạ Long">
+                    </div>
+
+                    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; margin-bottom:16px;">
+                        <div>
+                            <label class="form-label">KHU VỰC VỊNH</label>
+                            <select id="hotel-dest" class="editable-field">
+                                <option value="1">Vịnh Hạ Long</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="form-label">QUẬN / PHƯỜNG HẠ LONG</label>
+                            <select id="hotel-district" class="editable-field">
+                                <option value="Bãi Cháy">Bãi Cháy</option>
+                                <option value="Đảo Rều">Đảo Rều</option>
+                                <option value="Tuần Châu">Tuần Châu</option>
+                                <option value="Hòn Gai">Hòn Gai</option>
+                                <option value="Hùng Thắng">Hùng Thắng</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="form-label">HẠNG SAO (1-5)</label>
+                            <input type="number" id="hotel-star" class="editable-field" value="5" min="1" max="5">
+                        </div>
+                    </div>
+
+                    <div style="display:grid; grid-template-columns:2fr 1fr; gap:14px; margin-bottom:16px;">
+                        <div>
+                            <label class="form-label">ĐỊA CHỈ CHI TIẾT *</label>
+                            <input type="text" id="hotel-address" class="editable-field" placeholder="Số đường, phường, TP. Hạ Long, Quảng Ninh">
+                        </div>
+                        <div>
+                            <label class="form-label">TỔNG SỐ PHÒNG</label>
+                            <input type="number" id="hotel-total-rooms" class="editable-field" value="40" min="1">
+                        </div>
+                    </div>
+
+                    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; margin-bottom:16px;">
+                        <div>
+                            <label class="form-label">GIỜ CHECK-IN</label>
+                            <input type="text" id="hotel-checkin" class="editable-field" value="14:00">
+                        </div>
+                        <div>
+                            <label class="form-label">GIỜ CHECK-OUT</label>
+                            <input type="text" id="hotel-checkout" class="editable-field" value="12:00">
+                        </div>
+                        <div>
+                            <label class="form-label">CÁCH VỊNH / CẢNG (KM)</label>
+                            <input type="number" step="0.1" id="hotel-distance" class="editable-field" value="0.5" min="0">
+                        </div>
+                    </div>
+
+                    <div class="form-field">
+                        <label class="form-label">MÔ TẢ NGẮN (GIỚI THIỆU TÓM TẮT)</label>
+                        <textarea id="hotel-shortdesc" class="editable-field" rows="3" placeholder="Nổi bật vị trí, view vịnh, gần bến du thuyền..."></textarea>
+                    </div>
+                    <div class="form-field" style="margin-bottom:0;">
+                        <label class="form-label">MÔ TẢ CHI TIẾT (HTML / TEXT)</label>
+                        <textarea id="hotel-desc" class="editable-field" rows="7" placeholder="Tiện nghi hồ bơi vô cực, spa, ăn sáng buffet, bãi biển riêng..."></textarea>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="form-label">ẢNH ĐẠI DIỆN KHÁCH SẠN</label>
+                    <div style="display:flex; gap:8px; margin-bottom:12px;">
+                        <input type="text" id="hotel-thumb" class="editable-field" style="flex:1; font-size:13px;" value="/images/hero-bg.jpg">
+                        <input type="file" id="file-hotel-thumb" accept="image/*" style="display:none;">
+                        <button type="button" class="btn btn-outline" id="btn-upload-hotel-thumb" style="white-space:nowrap;">Tải lên</button>
+                    </div>
+                    <img id="preview-hotel-thumb" src="/images/hero-bg.jpg" alt="Preview" style="width:100%; height:240px; object-fit:cover; border-radius:12px; box-shadow:0 8px 20px rgba(0,0,0,0.12);">
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION 2: BẢN ĐỒ GOOGLE MAPS & SEO -->
+        <div class="section-card">
+            <div class="section-header">
+                <h2 class="section-title">Vị Trí Bản Đồ (Google Maps) &amp; SEO Khách Sạn</h2>
+                <a id="hotel-seo-preview-link" href="#" target="_blank" class="btn btn-outline" style="display:none; text-decoration:none; font-size:0.88rem;">Mở Trang SEO Công Khai ↗</a>
+            </div>
+            <div style="display:grid; grid-template-columns:1.1fr 1fr; gap:24px; align-items:start;">
+                <div>
+                    <div class="form-field">
+                        <label class="form-label">Đường link Google Maps (Vị trí chính xác khách sạn)</label>
+                        <div style="display:flex; gap:8px;">
+                            <input type="text" id="hotel-map-url" class="editable-field" style="flex:1;" placeholder="VD: https://www.google.com/maps/@20.9522,107.0195,15z">
+                            <button type="button" id="btn-parse-hotel-map" class="btn btn-outline" style="white-space:nowrap;">Tách tọa độ</button>
+                        </div>
+                    </div>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px;">
+                        <div>
+                            <label class="form-label">Vĩ độ (Latitude)</label>
+                            <input type="number" step="0.000001" id="hotel-lat" class="editable-field" placeholder="20.952200">
+                        </div>
+                        <div>
+                            <label class="form-label">Kinh độ (Longitude)</label>
+                            <input type="number" step="0.000001" id="hotel-lng" class="editable-field" placeholder="107.019500">
+                        </div>
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">Meta Title (SEO)</label>
+                        <input type="text" id="hotel-meta-title" class="editable-field" placeholder="Tiêu đề SEO Google &amp; Facebook">
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">Meta Description (SEO)</label>
+                        <textarea id="hotel-meta-desc" class="editable-field" rows="2" placeholder="Mô tả ngắn khi share link khách sạn"></textarea>
+                    </div>
+                    <div class="form-field" style="margin-bottom:0;">
+                        <label class="form-label">Meta Keywords (SEO)</label>
+                        <input type="text" id="hotel-meta-keywords" class="editable-field" placeholder="khách sạn hạ long, resort bãi cháy...">
+                    </div>
+                </div>
+                <div>
+                    <label class="form-label" style="display:flex; justify-content:space-between; align-items:center;">
+                        <span>XEM TRƯỚC BẢN ĐỒ TƯƠNG TÁC</span>
+                        <button type="button" id="btn-preview-hotel-map" class="btn btn-outline" style="padding:4px 10px; font-size:0.8rem;">Cập nhật Map</button>
+                    </label>
+                    <div id="hotelEditorMapPreview" style="margin-top:8px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION 2.5: TIỆN ÍCH KHÁCH SẠN (AMENITIES) -->
+        <div class="section-card">
+            <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                <div>
+                    <h2 class="section-title" style="margin:0;">Tiện Ích &amp; Dịch Vụ Khách Sạn</h2>
+                    <div style="font-size:0.86rem; color:#64748b; margin-top:4px;">Chọn các tiện ích nổi bật hiển thị trên trang chi tiết khách sạn.</div>
+                </div>
+                <div style="display:flex; gap:8px; align-items:center;">
+                    <input type="text" id="new-hotel-amenity-name" class="editable-field" style="width:210px; padding:8px 12px;" placeholder="Thêm tiện ích mới...">
+                    <button type="button" id="btn-add-hotel-amenity" class="btn btn-amber" style="padding:8px 14px; font-size:0.85rem;">+ Thêm</button>
+                </div>
+            </div>
+            <div id="hotel-amenities-checklist" class="amenities-checklist" style="margin-top:14px;">
+                <p style="color:#64748b;">Đang tải danh sách tiện ích...</p>
+            </div>
+        </div>
+
+        <!-- SECTION 3: QUẢN LÝ HẠNG PHÒNG KHÁCH SẠN -->
+        <div class="section-card" id="section-hotel-rooms" style="display:none;">
+            <div class="section-header">
+                <h2 class="section-title">Các Hạng Phòng Khách Sạn (Room Types)</h2>
+                <button type="button" class="btn btn-amber" id="btn-add-hotel-room">+ Thêm Hạng Phòng</button>
+            </div>
+            <div class="cabin-grid" id="hotel-rooms-grid"></div>
+        </div>
+    </div>
+
+    <!-- MODAL THÊM / SỬA HẠNG PHÒNG -->
+    <div class="inline-modal-overlay" id="hotel-room-modal">
+        <div class="inline-modal">
+            <div class="modal-title" id="hotel-room-modal-title">Thêm Hạng Phòng</div>
+            <input type="hidden" id="hrm-id">
+            <div class="form-group-modal">
+                <label class="form-label">Tên hạng phòng *</label>
+                <input type="text" id="hrm-name" class="form-input" placeholder="VD: Deluxe Ocean View">
+            </div>
+            <div class="form-row">
+                <div class="form-group-modal">
+                    <label class="form-label">Giá / đêm (VNĐ) *</label>
+                    <input type="number" id="hrm-price" class="form-input" value="2000000" min="0" step="100000">
+                </div>
+                <div class="form-group-modal">
+                    <label class="form-label">Tổng số phòng</label>
+                    <input type="number" id="hrm-total" class="form-input" value="10" min="1">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group-modal">
+                    <label class="form-label">Loại giường</label>
+                    <input type="text" id="hrm-bed" class="form-input" value="1 Giường King">
+                </div>
+                <div class="form-group-modal">
+                    <label class="form-label">Diện tích (m²) &amp; Khách tối đa</label>
+                    <div style="display:flex; gap:8px;">
+                        <input type="number" id="hrm-area" class="form-input" value="38" placeholder="m2">
+                        <input type="number" id="hrm-occ" class="form-input" value="2" min="1" placeholder="Khách">
+                    </div>
+                </div>
+            </div>
+            <div class="form-group-modal" style="display:flex; gap:20px;">
+                <label><input type="checkbox" id="hrm-breakfast" checked> Gồm ăn sáng</label>
+                <label><input type="checkbox" id="hrm-seaview" checked> Hướng Vịnh / Biển</label>
+            </div>
+            <div class="form-group-modal">
+                <label class="form-label">Mô tả hạng phòng</label>
+                <textarea id="hrm-desc" class="form-input" rows="2"></textarea>
+            </div>
+            <div class="form-group-modal">
+                <label class="form-label">Ảnh hạng phòng (URL)</label>
+                <input type="text" id="hrm-img" class="form-input" value="/images/default-cabin.jpg">
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-outline" onclick="document.getElementById('hotel-room-modal')?.classList.remove('active')">Hủy</button>
+                <button type="button" class="btn btn-primary" id="btn-save-hotel-room">Lưu Hạng Phòng</button>
+            </div>
+        </div>
+    </div>
+
+    <footer class="main-footer"></footer>
+    <script src="/js/popup.js"></script>
+    <script src="/js/bay-map.js"></script>
+    <script src="/js/amenities-picker.js"></script>
+    <script src="/js/admin-hotel-editor.js"></script>
+    <script src="/js/navigation.js"></script>
+</body>
+</html>

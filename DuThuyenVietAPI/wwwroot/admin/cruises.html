@@ -3,12 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Quản lý Du Thuyền - Du Thuyền Việt</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/css/admin.css">
+    <title>Quản lý Du Thuyền &amp; Khách Sạn - Du Thuyền Việt</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/admin.css?v=2">
     <link rel="stylesheet" href="/css/layout.css">
     <link rel="stylesheet" href="/css/popup.css">
     <script>
+        // @ts-nocheck
         (function() {
             try {
                 const t = localStorage.getItem('auth_token');
@@ -25,7 +26,7 @@
                 }
                 const r = p['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] || p['role'] || '';
                 const roles = Array.isArray(r) ? r : [r.toString()];
-                const isAdmin = roles.some(x => ['admin', 'manager', 'accountant', 'staff'].includes(x.toLowerCase()));
+                const isAdmin = roles.some(x => ['admin', 'manager', 'accountant', 'merchandiser', 'it', 'staff'].includes(x.toLowerCase()));
                 if (!isAdmin) {
                     window.location.replace('/profile.html');
                 }
@@ -44,7 +45,7 @@
             <ul class="breadcrumbs">
                 <li><a href="/index.html">Trang chủ</a></li>
                 <li><a href="/admin/profile.html">Admin Dashboard</a></li>
-                <li class="active">Quản lý Du Thuyền</li>
+                <li class="active">Quản lý Du Thuyền &amp; Khách Sạn</li>
             </ul>
         </div>
     </div>
@@ -53,43 +54,54 @@
         <div class="container">
             <div id="main-content">
                 <div class="card" id="tab-cruises">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; flex-wrap: wrap; gap: 12px;">
                         <div>
-                            <div class="card-title" style="margin-bottom: 4px;"><img src="/images/icons/cruise-yacht.png" class="app-icon" alt=""> Quản lý Danh mục Du Thuyền</div>
-                            <div style="font-size: 14px; color: #6b7280;">Thêm, sửa, bảo trì và kiểm soát tình trạng hoạt động của các du thuyền.</div>
+                            <div class="card-title" style="margin-bottom: 4px;"><img src="/images/icons/cruise-yacht.png" class="app-icon" alt=""> Quản lý Du Thuyền &amp; Khách Sạn</div>
+                            <div style="font-size: 14px; color: #6b7280;">Chọn 1 trong 2 trình thiết lập riêng biệt để thêm, sửa, bảo trì hoặc xóa. Hiển thị tối đa 5 sản phẩm mỗi trang.</div>
                         </div>
-                        <a href="/admin/cruise-editor.html" class="btn btn-primary" style="text-decoration: none;">+ Thêm Du Thuyền Mới</a>
+                        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                            <a href="/admin/cruise-editor.html" class="btn btn-teal">+ Thêm Du Thuyền</a>
+                            <a href="/admin/hotel-editor.html" class="btn btn-amber">+ Thêm Khách Sạn</a>
+                        </div>
                     </div>
 
-                    <!-- BỘ LỌC DU THUYỀN TOÀN DIỆN -->
-                    <div class="cruise-filter-bar" style="display: flex; gap: 12px; margin-bottom: 24px; flex-wrap: wrap; background: #f8fafc; padding: 14px 18px; border-radius: 12px; border: 1.5px solid #e2e8f0; align-items: center;">
-                        <div style="flex: 2; min-width: 220px;">
-                            <input type="text" id="filter-cruise-search" placeholder="🔍 Tìm theo tên du thuyền..." style="width: 100%; padding: 10px 14px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 13.5px; outline: none; background: #ffffff; box-sizing: border-box;">
+                    <!-- BỘ LỌC HỢP NHẤT DU THUYỀN & KHÁCH SẠN -->
+                    <div class="cruise-filter-bar" style="display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; background: #f8fafc; padding: 14px 16px; border-radius: 12px; border: 1.5px solid #e2e8f0; align-items: center;">
+                        <div style="flex: 1.8; min-width: 200px;">
+                            <input type="text" id="filter-cruise-search" placeholder="Tìm theo tên du thuyền hoặc khách sạn..." style="width: 100%; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 13.5px; outline: none; background: #ffffff; box-sizing: border-box;">
                         </div>
-                        <div style="flex: 1.2; min-width: 160px;">
-                            <select id="filter-cruise-dest" style="width: 100%; padding: 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 13.5px; outline: none; background: #ffffff; cursor: pointer; box-sizing: border-box;">
+                        <div style="flex: 1.3; min-width: 170px;">
+                            <select id="filter-product-type" style="width: 100%; padding: 9px 12px; border: 1.5px solid #0d9488; border-radius: 8px; font-size: 13.5px; font-weight: 600; color: #0f172a; outline: none; background: #f0fdfa; cursor: pointer; box-sizing: border-box;">
+                                <option value="all">Tất cả (Du Thuyền &amp; Khách Sạn)</option>
+                                <option value="cruise">Chỉ hiển thị Du Thuyền</option>
+                                <option value="hotel">Chỉ hiển thị Khách Sạn</option>
+                            </select>
+                        </div>
+                        <div style="flex: 1.1; min-width: 145px;">
+                            <select id="filter-cruise-dest" style="width: 100%; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 13.5px; outline: none; background: #ffffff; cursor: pointer; box-sizing: border-box;">
                                 <option value="">Tất cả khu vực</option>
                             </select>
                         </div>
-                        <div style="flex: 1.2; min-width: 170px;">
-                            <select id="filter-cruise-status" style="width: 100%; padding: 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 13.5px; outline: none; background: #ffffff; cursor: pointer; box-sizing: border-box;">
+                        <div style="flex: 1.1; min-width: 145px;">
+                            <select id="filter-cruise-status" style="width: 100%; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 13.5px; outline: none; background: #ffffff; cursor: pointer; box-sizing: border-box;">
                                 <option value="all">Tất cả trạng thái</option>
-                                <option value="active">🟢 Đang hoạt động</option>
-                                <option value="maintenance">🟡 Đang bảo trì</option>
+                                <option value="active">Đang hoạt động</option>
+                                <option value="maintenance">Đang bảo trì</option>
                             </select>
                         </div>
-                        <div style="flex: 1; min-width: 160px;">
-                            <select id="filter-cruise-sort" style="width: 100%; padding: 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 13.5px; outline: none; background: #ffffff; cursor: pointer; box-sizing: border-box;">
-                                <option value="rating">Đánh giá sao (Cao → Thấp)</option>
-                                <option value="newest">Mới nhất (ID giảm)</option>
-                                <option value="name">Tên du thuyền (A → Z)</option>
+                        <div style="flex: 1; min-width: 145px;">
+                            <select id="filter-cruise-sort" style="width: 100%; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 13.5px; outline: none; background: #ffffff; cursor: pointer; box-sizing: border-box;">
+                                <option value="rating">Đánh giá cao → thấp</option>
+                                <option value="newest">Mới nhất</option>
+                                <option value="name">Tên (A → Z)</option>
                             </select>
                         </div>
                     </div>
-                    
-                    <div id="cruises-grid-container" class="cruise-grid" style="margin-top: 20px;">
-                        <p style="text-align:center; grid-column: 1/-1;">Đang tải dữ liệu...</p>
+
+                    <div id="cruises-grid-container" style="display: flex; flex-direction: column; gap: 12px; margin-top: 16px;">
+                        <p style="text-align:center;">Đang tải dữ liệu...</p>
                     </div>
+                    <div id="catalog-pagination" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 18px; padding-top: 14px; border-top: 1px solid #e2e8f0;"></div>
                 </div>
             </div>
         </div>
@@ -102,7 +114,7 @@
 
     <script src="/js/popup.js"></script>
     <script src="/js/main.js"></script>
-    <script src="/js/auth.js"></script>
-    <script src="/js/navigation.js"></script>
+    <script src="/js/auth.js?v=27"></script>
+    <script src="/js/navigation.js?v=26"></script>
 </body>
 </html>

@@ -23,7 +23,7 @@
         <div class="footer-col">
             <h4>Bản tin</h4>
             <p>Đăng ký nhận thông tin ưu đãi và các hành trình mới nhất.</p>
-            <form class="newsletter-form" onsubmit="event.preventDefault(); window.Popup.show('Đăng ký', 'Cảm ơn bạn đã đăng ký nhận bản tin!', 'success'); this.reset();">
+            <form class="newsletter-form" onsubmit="return window.submitFooterNewsletter ? window.submitFooterNewsletter(event) : false;">
                 <input type="email" placeholder="Email của bạn..." required>
                 <button type="submit">Gửi</button>
             </form>
