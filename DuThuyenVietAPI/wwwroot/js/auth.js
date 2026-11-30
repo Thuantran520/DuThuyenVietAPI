@@ -148,9 +148,10 @@ document.addEventListener('DOMContentLoaded', async function () {
                     }
                     setTimeout(() => { window.location.href = redirectUrl; }, 600);
                     return;
-                } else if (response.status === 401) {
-                    alertBox.className = 'alert-error'; 
-                    alertBox.innerHTML = `Email hoặc mật khẩu không đúng.<br><small>Gỡ lỗi: Đã gửi tài khoản "${usernameOrEmail}", độ dài mật khẩu: ${password.length}</small>`;
+                } else if (response.status === 401 || response.status === 429) {
+                    const errData = await response.json().catch(() => ({}));
+                    alertBox.className = 'alert-error';
+                    alertBox.textContent = errData.message || 'Email hoặc mật khẩu không chính xác.';
                 } else {
                     const textData = await response.text();
                     let errData = {};

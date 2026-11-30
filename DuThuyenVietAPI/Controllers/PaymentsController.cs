@@ -222,10 +222,34 @@ public class PaymentsController : ControllerBase
             var groupBookings = await _context.Bookings.Where(b => b.BookingCode == booking.BookingCode).ToListAsync();
             decimal totalAmount = groupBookings.Any() ? groupBookings.Sum(b => b.TotalPrice) : booking.TotalPrice;
 
-            var tmnCode = _configuration["VnPay:TmnCode"] ?? "J914ZYDG";
-            var hashSecret = _configuration["VnPay:HashSecret"] ?? "STQJECRYLUKAESMZXXVIZKUCMEGJOORU";
+            var tmnCode = _configuration["VnPay:TmnCode"];
+            var hashSecret = _configuration["VnPay:HashSecret"];
+            if (string.IsNullOrWhiteSpace(tmnCode) || string.IsNullOrWhiteSpace(hashSecret)
+                || tmnCode.StartsWith("YOUR_") || hashSecret.StartsWith("YOUR_"))
+            {
+                return StatusCode(500, new { message = "Chưa cấu hình VnPay:TmnCode và VnPay:HashSecret trong appsettings.Secrets.json." });
+            }
             var baseUrl = _configuration["VnPay:BaseUrl"] ?? "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html";
-            var returnUrl = _configuration["VnPay:ReturnUrl"] ?? "https://localhost:7137/api/Payments/vnpay-return";
+            var configuredReturnUrl = _configuration["VnPay:ReturnUrl"];
+            var publicBaseUrl = _configuration["Site:PublicBaseUrl"]?.TrimEnd('/');
+            var currentOrigin = $"{Request.Scheme}://{Request.Host}";
+            var isPublicHost = !Request.Host.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+                            && Request.Host.Host != "127.0.0.1";
+            string returnUrl;
+            if (!string.IsNullOrWhiteSpace(publicBaseUrl))
+            {
+                returnUrl = $"{publicBaseUrl}/api/Payments/vnpay-return";
+            }
+            else if (isPublicHost && (string.IsNullOrWhiteSpace(configuredReturnUrl) || configuredReturnUrl.Contains("localhost", StringComparison.OrdinalIgnoreCase)))
+            {
+                returnUrl = $"{currentOrigin}/api/Payments/vnpay-return";
+            }
+            else
+            {
+                returnUrl = !string.IsNullOrWhiteSpace(configuredReturnUrl)
+                    ? configuredReturnUrl
+                    : $"{currentOrigin}/api/Payments/vnpay-return";
+            }
 
             var vnpay = new VnPayLibrary();
             vnpay.AddRequestData("vnp_Version", "2.1.0");
@@ -286,7 +310,9 @@ public class PaymentsController : ControllerBase
     [AllowAnonymous]
     public async Task<IActionResult> VnPayReturn()
     {
-        var hashSecret = _configuration["VnPay:HashSecret"] ?? "STQJECRYLUKAESMZXXVIZKUCMEGJOORU";
+        var hashSecret = _configuration["VnPay:HashSecret"];
+        if (string.IsNullOrWhiteSpace(hashSecret) || hashSecret.StartsWith("YOUR_"))
+            return StatusCode(500, new { message = "Chưa cấu hình VnPay:HashSecret trong appsettings.Secrets.json." });
         var vnpay = new VnPayLibrary();
 
         foreach (var (key, value) in Request.Query)
@@ -413,7 +439,9 @@ public class PaymentsController : ControllerBase
     {
         try
         {
-            var hashSecret = _configuration["VnPay:HashSecret"] ?? "STQJECRYLUKAESMZXXVIZKUCMEGJOORU";
+            var hashSecret = _configuration["VnPay:HashSecret"];
+            if (string.IsNullOrWhiteSpace(hashSecret) || hashSecret.StartsWith("YOUR_"))
+                return Ok(new { RspCode = "99", Message = "Missing VnPay configuration" });
             var vnpay = new VnPayLibrary();
 
             foreach (var (key, value) in Request.Query)

@@ -173,14 +173,24 @@ function renderTopNav(keepDrawerOpen = false) {
                 margin-left: 0 !important;
                 flex-shrink: 0 !important;
             }
-            .main-header nav#topNav {
-                order: 2 !important;
-                margin-left: auto !important;
-                display: flex !important;
-                align-items: center !important;
-                justify-content: flex-end !important;
-                gap: 22px !important;
-                flex-wrap: wrap !important;
+            @media (min-width: 961px) {
+                .main-header nav#topNav {
+                    order: 2 !important;
+                    margin-left: auto !important;
+                    display: flex !important;
+                    align-items: center !important;
+                    justify-content: flex-end !important;
+                    gap: 22px !important;
+                    flex-wrap: wrap !important;
+                }
+            }
+            @media (max-width: 960px) {
+                .main-header nav#topNav {
+                    display: none !important;
+                }
+                .main-header nav#topNav.mobile-open {
+                    display: flex !important;
+                }
             }
             .main-header nav#topNav a {
                 white-space: nowrap !important;
@@ -534,11 +544,32 @@ document.addEventListener('DOMContentLoaded', async () => {
         (async () => {
             if (!headerContainer) return;
             try {
-                const html = await loadTemplateCached('/header.html', 'dtv_tpl_header_v2');
+                const html = await loadTemplateCached('/header.html', 'dtv_tpl_header_v3');
                 if (html !== null) {
                     headerContainer.innerHTML = html;
                     // Render Top Nav after header template is injected
                     renderTopNav();
+                    const toggleBtn = document.getElementById('mobileMenuToggle');
+                    const topNavEl = document.getElementById('topNav');
+                    if (toggleBtn && topNavEl) {
+                        toggleBtn.addEventListener('click', (ev) => {
+                            ev.stopPropagation();
+                            const opened = topNavEl.classList.toggle('mobile-open');
+                            toggleBtn.setAttribute('aria-expanded', opened ? 'true' : 'false');
+                        });
+                        topNavEl.addEventListener('click', (ev) => {
+                            if (ev.target && ev.target.closest('a')) {
+                                topNavEl.classList.remove('mobile-open');
+                                toggleBtn.setAttribute('aria-expanded', 'false');
+                            }
+                        });
+                        document.addEventListener('click', (ev) => {
+                            if (topNavEl.classList.contains('mobile-open') && !headerContainer.contains(ev.target)) {
+                                topNavEl.classList.remove('mobile-open');
+                                toggleBtn.setAttribute('aria-expanded', 'false');
+                            }
+                        });
+                    }
                 }
             } catch (e) {
                 console.error('Error loading header template:', e);
@@ -550,7 +581,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         (async () => {
             if (!footerContainer) return;
             try {
-                const html = await loadTemplateCached('/footer.html', 'dtv_tpl_footer_v2');
+                const html = await loadTemplateCached('/footer.html', 'dtv_tpl_footer_v3');
                 if (html !== null) {
                     footerContainer.innerHTML = html;
                     // Toggle auth-dependent items in footer
@@ -642,7 +673,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
         if (!document.querySelector('script[src*="live-chat.js"]')) {
             const chatScript = document.createElement('script');
-            chatScript.src = '/js/live-chat.js?v=24';
+            chatScript.src = '/js/live-chat.js?v=33';
             document.body.appendChild(chatScript);
         }
         if (!document.querySelector('script[src*="popup-ad.js"]')) {

@@ -23,6 +23,63 @@ public class SeoPagesController : Controller
         _env = env;
     }
 
+    [HttpGet("/")]
+    [HttpGet("/index.html")]
+    public Task<IActionResult> HomeSeoPage()
+    {
+        var baseUrl = $"{Request.Scheme}://{Request.Host}";
+        return RenderWithSeoMeta(
+            "index.html",
+            "Du Thuyền Việt - Hệ Thống Đặt Du Thuyền 5 Sao & Khách Sạn Vịnh Hạ Long",
+            "Nền tảng đặt phòng du thuyền nghỉ dưỡng 5 sao và khách sạn cao cấp tại Vịnh Hạ Long, Vịnh Lan Hạ, Bái Tử Long với quy trình xác nhận trực tuyến minh bạch.",
+            "du thuyền hạ long, đặt phòng du thuyền 5 sao, khách sạn hạ long, vịnh lan hạ, du thuyền việt",
+            baseUrl + "/",
+            baseUrl + "/images/hero-bg-opt.jpg",
+            "website");
+    }
+
+    [HttpGet("/search.html")]
+    public Task<IActionResult> SearchSeoPage()
+    {
+        var baseUrl = $"{Request.Scheme}://{Request.Host}";
+        return RenderWithSeoMeta(
+            "search.html",
+            "Tra Cứu & Đặt Du Thuyền Vịnh Hạ Long | Du Thuyền Việt",
+            "Tìm kiếm, so sánh lịch trình, hạng cabin và đặt du thuyền nghỉ dưỡng 5 sao tại Vịnh Hạ Long, Vịnh Lan Hạ theo ngày khởi hành.",
+            "tìm du thuyền hạ long, lịch trình du thuyền, đặt cabin vịnh hạ long",
+            baseUrl + "/search.html",
+            baseUrl + "/images/hero-bg-opt.jpg",
+            "website");
+    }
+
+    [HttpGet("/hotels.html")]
+    public Task<IActionResult> HotelsSeoPage()
+    {
+        var baseUrl = $"{Request.Scheme}://{Request.Host}";
+        return RenderWithSeoMeta(
+            "hotels.html",
+            "Hệ Thống Khách Sạn & Khu Nghỉ Dưỡng Hạ Long | Du Thuyền Việt",
+            "Danh sách khách sạn và khu nghỉ dưỡng tiêu chuẩn 4–5 sao tại Hạ Long với thông tin hạng phòng, giá phòng và đặt phòng trực tuyến.",
+            "khách sạn hạ long, resort hạ long, đặt phòng khách sạn bãi cháy",
+            baseUrl + "/hotels.html",
+            baseUrl + "/images/hero-bg-opt.jpg",
+            "website");
+    }
+
+    [HttpGet("/blog.html")]
+    public Task<IActionResult> BlogIndexSeoPage()
+    {
+        var baseUrl = $"{Request.Scheme}://{Request.Host}";
+        return RenderWithSeoMeta(
+            "blog.html",
+            "Cẩm Nang Du Lịch Vịnh Hạ Long | Du Thuyền Việt",
+            "Tổng hợp thông tin hữu ích, kinh nghiệm lựa chọn du thuyền 5 sao, lịch trình tham quan và lưu trú tại Vịnh Hạ Long.",
+            "cẩm nang du lịch hạ long, kinh nghiệm đi du thuyền vịnh hạ long",
+            baseUrl + "/blog.html",
+            baseUrl + "/images/hero-bg-opt.jpg",
+            "website");
+    }
+
     [HttpGet("/du-thuyen/{idOrSlug}")]
     public async Task<IActionResult> CruiseSeoPage(string idOrSlug)
     {
@@ -129,17 +186,22 @@ public class SeoPagesController : Controller
         var eType = WebUtility.HtmlEncode(ogType);
 
         html = Regex.Replace(html, @"<title>.*?</title>", $"<title>{eTitle}</title>", RegexOptions.Singleline | RegexOptions.IgnoreCase);
+        html = Regex.Replace(html, @"<meta\s+name=""(description|keywords)""[^>]*>\s*", "", RegexOptions.IgnoreCase);
+        html = Regex.Replace(html, @"<link\s+rel=""canonical""[^>]*>\s*", "", RegexOptions.IgnoreCase);
 
         var seoTags = new StringBuilder();
         seoTags.AppendLine($@"    <meta name=""description"" content=""{eDesc}"">");
         seoTags.AppendLine($@"    <meta name=""keywords"" content=""{eKw}"">");
         seoTags.AppendLine(@"    <meta name=""robots"" content=""index, follow"">");
         seoTags.AppendLine($@"    <link rel=""canonical"" href=""{eCanon}"">");
-        seoTags.AppendLine($@"    <meta property=""og:site_name"" content=""Du Thuyền Việt"">");
+        seoTags.AppendLine(@"    <meta property=""og:locale"" content=""vi_VN"">");
+        seoTags.AppendLine(@"    <meta property=""og:site_name"" content=""Du Thuyền Việt"">");
         seoTags.AppendLine($@"    <meta property=""og:type"" content=""{eType}"">");
         seoTags.AppendLine($@"    <meta property=""og:title"" content=""{eTitle}"">");
         seoTags.AppendLine($@"    <meta property=""og:description"" content=""{eDesc}"">");
         seoTags.AppendLine($@"    <meta property=""og:image"" content=""{eImg}"">");
+        seoTags.AppendLine(@"    <meta property=""og:image:width"" content=""1200"">");
+        seoTags.AppendLine(@"    <meta property=""og:image:height"" content=""630"">");
         seoTags.AppendLine($@"    <meta property=""og:url"" content=""{eCanon}"">");
         seoTags.AppendLine(@"    <meta name=""twitter:card"" content=""summary_large_image"">");
         seoTags.AppendLine($@"    <meta name=""twitter:title"" content=""{eTitle}"">");

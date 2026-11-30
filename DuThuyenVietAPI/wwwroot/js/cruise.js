@@ -306,12 +306,12 @@ async function loadCruiseDetail() {
                 </div>
             </div>
             
-            <div class="hero-image-wrapper mb-5" style="position: relative; width: 100%; height: 500px; border-radius: 16px; overflow: hidden; box-shadow: var(--shadow);">
+            <div class="hero-image-wrapper mb-5 cruise-hero-image" style="position: relative; width: 100%; height: 500px; border-radius: 16px; overflow: hidden; box-shadow: var(--shadow);">
                 <img src="${heroImage}" alt="${cruise.name}" style="width: 100%; height: 100%; object-fit: cover;">
                 ${galleryButton}
             </div>
 
-            <div class="row" style="display: grid; grid-template-columns: 2fr 1fr; gap: 60px; margin-top: 60px;">
+            <div class="row cruise-detail-main-grid" style="display: grid; grid-template-columns: 2fr 1fr; gap: 60px; margin-top: 60px;">
                 <div class="main-content">
                     <div class="cruise-section mb-5">
                         <h3 class="section-heading mb-4" style="font-size: 1.8rem;">Tổng Quan</h3>
@@ -321,7 +321,7 @@ async function loadCruiseDetail() {
                     ${(cruise.amenities && cruise.amenities.length > 0) ? `
                     <div class="cruise-section mb-5">
                         <h3 class="section-heading mb-4" style="font-size: 1.8rem;">Tiện Ích Nổi Bật</h3>
-                        <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:12px;">
+                        <div class="cruise-amenities-grid" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:12px;">
                             ${cruise.amenities.map(a => `
                                 <div style="display:flex; align-items:center; gap:10px; background:#f8fafc; border:1px solid #e2e8f0; padding:10px 14px; border-radius:10px; font-weight:500; color:#1e293b;">
                                     ${a.iconClass && a.iconClass.includes('/') ? `<img src="${a.iconClass}" class="app-icon" alt="">` : '<img src="/images/icons/check.png" class="app-icon" alt="">'}

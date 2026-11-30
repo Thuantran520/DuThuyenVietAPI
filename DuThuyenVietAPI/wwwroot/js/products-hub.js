@@ -507,7 +507,7 @@ window.fillMarketingSampleTemplate = function () {
     }
     const baseUrl = window.location.origin && window.location.origin.startsWith('http')
         ? window.location.origin
-        : 'https://localhost:7137';
+        : 'https://duthuyenviet.vn';
 
     bodyEl.value = `<!DOCTYPE html>
 <html lang="vi">

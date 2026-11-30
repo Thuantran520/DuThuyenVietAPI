@@ -485,4 +485,20 @@ $RECYCLE.BIN/
 *Secrets.json
 appsettings.Secrets.json
 appsettings.*.Secrets.json
+appsettings.Local.json
+appsettings.Production.json
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+.cloudflared/
+cloudflared*.yml
+
+# Private database dumps & personal course reports
+*.bak
+*.bacpac
+*.dacpac
+DuThuyenVietAPI/QLHTDL_TTTT/
 

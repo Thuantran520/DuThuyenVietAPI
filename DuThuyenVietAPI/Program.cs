@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.AspNetCore.Rewrite;
 using Microsoft.AspNetCore.ResponseCompression;
+using Microsoft.AspNetCore.HttpOverrides;
 using System.IO.Compression;
 using System.Text;
 using System.Security.Claims;
@@ -17,6 +18,7 @@ builder.Configuration.AddJsonFile("appsettings.Secrets.json", optional: true, re
 // Add services to the container.                                                                                                                                            
 builder.Services.AddControllersWithViews();
 builder.Services.AddHttpClient<MailchimpService>();
+builder.Services.AddHostedService<CloudflareTunnelHostedService>();
 builder.Services.AddResponseCompression(options =>
 {
     options.EnableForHttps = true;
@@ -60,8 +62,13 @@ builder.Services.AddCors(options =>
 builder.Services.AddDbContext<DuThuyenVietDBContext>(options =>
         options.UseSqlServer(connectionString));
 
-// Add Identity
-builder.Services.AddIdentity<ApplicationUser, IdentityRole>()
+// Add Identity + Giới hạn đăng nhập sai chống Brute-Force / Spam
+builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
+{
+    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+    options.Lockout.MaxFailedAccessAttempts = 5;
+    options.Lockout.AllowedForNewUsers = true;
+})
     .AddEntityFrameworkStores<DuThuyenVietDBContext>()
     .AddDefaultTokenProviders();
 
@@ -90,6 +97,15 @@ builder.Services.AddAuthentication(options =>
 
 var app = builder.Build();
 
+// Hỗ trợ Reverse Proxy / Cloudflare Tunnel / Render / Azure nhận đúng HTTPS & Domain thật
+var forwardedHeaderOptions = new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost
+};
+forwardedHeaderOptions.KnownNetworks.Clear();
+forwardedHeaderOptions.KnownProxies.Clear();
+app.UseForwardedHeaders(forwardedHeaderOptions);
+
 // Xử lý trang 404 tự động cho các route tĩnh không tìm thấy (không áp dụng cho /api để tránh trả HTML thay JSON)
 app.UseWhen(ctx => !ctx.Request.Path.StartsWithSegments("/api"), appBuilder =>
 {
@@ -100,39 +116,67 @@ app.UseWhen(ctx => !ctx.Request.Path.StartsWithSegments("/api"), appBuilder =>
 
 if (app.Environment.IsDevelopment())
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
+    // Chỉ cho phép mở Swagger trên máy cục bộ (localhost), chặn hoàn toàn khi truy cập qua Internet / Cloudflare Tunnel
+    app.UseWhen(ctx =>
+        (ctx.Request.Host.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || ctx.Request.Host.Host == "127.0.0.1")
+        && !ctx.Request.Headers.ContainsKey("X-Forwarded-Host")
+        && !ctx.Request.Headers.ContainsKey("CF-Connecting-IP")
+        && !ctx.Request.Headers.ContainsKey("CF-Ray"),
+        swaggerApp =>
+        {
+            swaggerApp.UseSwagger();
+            swaggerApp.UseSwaggerUI();
+        });
 }
 
-app.UseHttpsRedirection();
+// Security Headers bảo vệ ứng dụng khi công khai trên Internet
+app.Use(async (ctx, next) =>
+{
+    ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    ctx.Response.Headers["X-Frame-Options"] = "SAMEORIGIN";
+    ctx.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    await next();
+});
+
+app.UseWhen(ctx => !ctx.Request.Headers.ContainsKey("X-Forwarded-Proto"), appBuilder =>
+{
+    appBuilder.UseHttpsRedirection();
+});
 app.UseResponseCompression();
 
 // Rewrite ảnh nền hero nặng đang bị khóa sang bản nén hero-bg-opt.jpg
 app.UseRewriter(new RewriteOptions()
     .AddRewrite(@"^images/hero-bg\.jpg$", "images/hero-bg-opt.jpg", skipRemainingRules: true));
 
-// Friendly SEO routes (/du-thuyen/{id}-{slug}, /khach-san/{id}-{slug}, /cam-nang/{slug})
-// được phục vụ trực tiếp qua SeoPagesController để inject sẵn OpenGraph / Canonical / Meta tags cho Facebook/Zalo/SEOquake.
-app.UseDefaultFiles(); // Allow index.html/login.html by default if needed
-app.UseStaticFiles(new StaticFileOptions
+// Các trang chính (/, /index.html, /search.html, /hotels.html, /blog.html) đi qua SeoPagesController
+// để tự động gắn thẻ OpenGraph/Twitter Card chuẩn theo tên miền thật (hỗ trợ embed Zalo, Facebook, Teams).
+var seoHandledPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 {
-    OnPrepareResponse = ctx =>
+    "/", "/index.html", "/search.html", "/hotels.html", "/blog.html"
+};
+app.UseWhen(ctx => !seoHandledPaths.Contains(ctx.Request.Path.Value ?? string.Empty), staticApp =>
+{
+    staticApp.UseDefaultFiles();
+    staticApp.UseStaticFiles(new StaticFileOptions
     {
-        var reqPath = ctx.Context.Request.Path.Value ?? string.Empty;
-        if (reqPath.StartsWith("/images/", StringComparison.OrdinalIgnoreCase)
-            || reqPath.StartsWith("/vendor/", StringComparison.OrdinalIgnoreCase))
+        OnPrepareResponse = ctx =>
         {
-            ctx.Context.Response.Headers["Cache-Control"] = "public,max-age=604800";
+            var reqPath = ctx.Context.Request.Path.Value ?? string.Empty;
+            if (reqPath.StartsWith("/images/", StringComparison.OrdinalIgnoreCase)
+                || reqPath.StartsWith("/vendor/", StringComparison.OrdinalIgnoreCase))
+            {
+                ctx.Context.Response.Headers["Cache-Control"] = "public,max-age=604800";
+            }
+            else
+            {
+                // Tránh trình duyệt giữ Disk Cache giao diện cũ (.html, .css, .js) sau khi cập nhật
+                ctx.Context.Response.Headers["Cache-Control"] = "no-cache, no-store, must-revalidate";
+                ctx.Context.Response.Headers["Pragma"] = "no-cache";
+                ctx.Context.Response.Headers["Expires"] = "0";
+            }
         }
-        else
-        {
-            // Tránh trình duyệt giữ Disk Cache giao diện cũ (.html, .css, .js) sau khi cập nhật
-            ctx.Context.Response.Headers["Cache-Control"] = "no-cache, no-store, must-revalidate";
-            ctx.Context.Response.Headers["Pragma"] = "no-cache";
-            ctx.Context.Response.Headers["Expires"] = "0";
-        }
-    }
-});  // Serve files from wwwroot
+    });
+});
 
 app.UseCors("AllowAll");
 

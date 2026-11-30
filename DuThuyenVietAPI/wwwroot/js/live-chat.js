@@ -95,10 +95,35 @@
 
         function syncTawkAttributes() {
             try {
-                if (window.Tawk_API && typeof window.Tawk_API.setAttributes === 'function' && state.identity.isVerified) {
-                    window.Tawk_API.setAttributes({
-                        name: state.identity.name || 'Khách hàng',
-                        email: state.identity.email || ''
+                if (!state.identity.isVerified) return;
+                const cleanName = (state.identity.name || '').trim() || 'Khách hàng';
+                const cleanEmail = (state.identity.email || '').trim();
+                window.Tawk_API = window.Tawk_API || {};
+                window.Tawk_API.visitor = {
+                    name: cleanName,
+                    email: cleanEmail
+                };
+                if (typeof window.Tawk_API.setAttributes === 'function') {
+                    // Chỉ gửi đúng cặp thuộc tính chuẩn { name, email } để tránh Tawk.to trả lỗi INVALID_ATTRIBUTES
+                    const attrs = { name: cleanName };
+                    if (cleanEmail) attrs.email = cleanEmail;
+                    window.Tawk_API.setAttributes(attrs, function (err) {
+                        if (err) {
+                            console.warn('[Tawk.to] Không thể đồng bộ thuộc tính khách hàng:', err);
+                        }
+                    });
+                }
+            } catch {}
+        }
+
+        function pushCustomerEventToTawk(text) {
+            try {
+                if (window.Tawk_API && typeof window.Tawk_API.addEvent === 'function' && text) {
+                    window.Tawk_API.addEvent('dtv-live-chat', {
+                        customer: state.identity.name || 'Khách hàng',
+                        email: state.identity.email || '',
+                        conversationId: state.conversationId ? String(state.conversationId) : '',
+                        message: String(text).slice(0, 250)
                     }, function () {});
                 }
             } catch {}
@@ -387,6 +412,8 @@
                     state.error = 'Gửi tin nhắn thất bại. Vui lòng thử lại.';
                     return { ok: false };
                 }
+                seenVisitorMsgKeys.add('v:' + cleanText + ':' + Math.floor(Date.now() / 5000));
+                pushCustomerEventToTawk(cleanText);
                 await pollMessages();
                 return { ok: true };
             } catch {
@@ -400,6 +427,51 @@
         }
 
         const seenTawkMsgIds = new Set();
+        const seenVisitorMsgKeys = new Set();
+
+        async function receiveTawkVisitorMessage(text) {
+            const cleanText = (text ? String(text) : '').trim();
+            if (!cleanText) return { ok: false };
+
+            const key = 'v:' + cleanText + ':' + Math.floor(Date.now() / 5000);
+            if (seenVisitorMsgKeys.has(key)) return { ok: true, skipped: true };
+            seenVisitorMsgKeys.add(key);
+
+            if (!state.conversationId) {
+                await ensureConversation();
+            }
+            if (!state.conversationId) {
+                seenVisitorMsgKeys.delete(key);
+                return { ok: false };
+            }
+
+            try {
+                const token = localStorage.getItem('auth_token');
+                const headers = { 'Content-Type': 'application/json' };
+                if (token && token !== 'null') {
+                    headers['Authorization'] = 'Bearer ' + token;
+                }
+                const res = await fetch('/api/Chat/SendMessage', {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify({
+                        conversationId: state.conversationId,
+                        senderType: 'Customer',
+                        senderName: state.identity.name || 'Khách Tawk.to',
+                        messageText: cleanText
+                    })
+                });
+                if (!res.ok) {
+                    seenVisitorMsgKeys.delete(key);
+                    return { ok: false };
+                }
+                await pollMessages();
+                return { ok: true };
+            } catch {
+                seenVisitorMsgKeys.delete(key);
+                return { ok: false };
+            }
+        }
 
         async function receiveTawkAgentMessage(payload) {
             const cleanText = (payload && payload.messageText ? String(payload.messageText) : '').trim();
@@ -473,6 +545,7 @@
             submitGuestInfo,
             resetGuestInfo,
             sendCustomerMessage,
+            receiveTawkVisitorMessage,
             receiveTawkAgentMessage,
             pollMessages,
             emitNeedsIdentity,
@@ -483,63 +556,105 @@
 
     function initNativeTawkTo() {
         const bridge = setupChatBridge();
-        if (!document.querySelector('script[type="importmap"]')) {
-            const importMap = document.createElement('script');
-            importMap.type = 'importmap';
-            importMap.textContent = JSON.stringify({
-                imports: {
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-agent-card-BpxVfhQF.js": "/vendor/tawk/c01.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-agents-9BcitMjf.js": "/vendor/tawk/c02.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-AgentsList-IMaGYejJ.js": "/vendor/tawk/c03.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-base.vue_vue_type_script_setup_true_lang-B3d053XT.js": "/vendor/tawk/c04.js?v=3",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-base-BNzRF8B4.js": "/vendor/tawk/c05.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-BaseBody-CDUr7a8V.js": "/vendor/tawk/c06.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-base-C_61krK_.js": "/vendor/tawk/c07.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-base-CM-qWo0n.js": "/vendor/tawk/c08.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-base-Cs2ZyPl7.js": "/vendor/tawk/c09.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-base-DdYl6ot5.js": "/vendor/tawk/c10.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-base-DfYH9yHF.js": "/vendor/tawk/c11.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-base-hMIhA-MG.js": "/vendor/tawk/c12.js?v=3",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-BrandingWidget-B2Df8pOj.js": "/vendor/tawk/c13.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-browser-ponyfill-DxWGZJwh.js": "/vendor/tawk/c14.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-BubbleWidget-SWFLECQ0.js": "/vendor/tawk/c15.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-CallWidget-BtKLM8aU.js": "/vendor/tawk/c16.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-ChangeNameForm-B3VvBgpJ.js": "/vendor/tawk/c17.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-chat-B4-xgB0W.js": "/vendor/tawk/c18.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-code-block-_btAGIMJ.js": "/vendor/tawk/c19.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-ConsentForm-DxFkgfS6.js": "/vendor/tawk/c20.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-EmailTranscriptForm-BvDZq76K.js": "/vendor/tawk/c21.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-FormCard-BN3iQCE4.js": "/vendor/tawk/c22.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-iframe-styles-CXt6ZRSO.js": "/vendor/tawk/c23.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-KnowledgeBaseSearch-Bj715Fce.js": "/vendor/tawk/c24.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-loader.vue_vue_type_script_setup_true_lang-CZ2peLIt.js": "/vendor/tawk/c25.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-MaxWidgetEndChat-DJT0nCII.js": "/vendor/tawk/c26.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-MaxWidget-IJDYXCoL.js": "/vendor/tawk/c27.js?v=10",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-MaxWidgetInactiveOverlay-BWjzkUBG.js": "/vendor/tawk/c28.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-message-format-DKJXm_pH.js": "/vendor/tawk/c29.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-MessagePreview-DO-XLFMx.js": "/vendor/tawk/c30.js?v=2",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-messenger-components.es-CPwW-3VV.js": "/vendor/tawk/c31.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-MinWidget-9V8ZkuBw.js": "/vendor/tawk/c32.js?v=2",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-OfflineSubmitted-BeivyeA_.js": "/vendor/tawk/c33.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-RestartChatForm-B0V2Fpj3.js": "/vendor/tawk/c34.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-table-block-DaF0YDE4.js": "/vendor/tawk/c35.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-use-avatar-link-DFcJ9pjP.js": "/vendor/tawk/c36.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-use-form-store-Bv8RXUSW.js": "/vendor/tawk/c37.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-use-video-B3O3c_3r.js": "/vendor/tawk/c38.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-use-web-call-refresh-D4Tjck-W.js": "/vendor/tawk/c39.js",
-                    "https://embed.tawk.to/_s/v4/app/6af164091d5/js/twk-UsTwoPartyForm-Dof6txH_.js": "/vendor/tawk/c40.js"
-                }
-            });
-            document.head.prepend(importMap);
+        const TAWK_DIRECT_URL = 'https://tawk.to/chat/6af6d600cde1f83c49d1a2b2/1k7a37tg2';
+        let isTawkSynced = false;
+
+        function updateTawkSyncBadge() {
+            const badge = document.getElementById('dtvTawkSyncBadge');
+            if (!badge) return;
+            if (isTawkSynced) {
+                badge.textContent = 'Đã đồng bộ';
+                badge.style.background = 'rgba(74, 222, 128, 0.22)';
+                badge.style.color = '#dcfce7';
+                badge.style.borderColor = 'rgba(134, 239, 172, 0.55)';
+            } else {
+                badge.textContent = '24/7 Live';
+                badge.style.background = 'rgba(255, 255, 255, 0.18)';
+                badge.style.color = '#ffffff';
+                badge.style.borderColor = 'rgba(255, 255, 255, 0.35)';
+            }
         }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function formatVnTime(iso) {
+            try {
+                if (!iso) return '';
+                let s = String(iso).trim();
+                if (/^\d{4}-\d{2}-\d{2}T/.test(s) && !/Z$/i.test(s) && !/[+-]\d{2}:?\d{2}$/.test(s)) {
+                    s += 'Z';
+                }
+                const d = new Date(s);
+                if (Number.isNaN(d.getTime())) return '';
+                return d.toLocaleTimeString('vi-VN', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: false,
+                    timeZone: 'Asia/Ho_Chi_Minh'
+                });
+            } catch {
+                return '';
+            }
+        }
+
+        function resolveAssetUrl(url) {
+            if (!url) return '/images/icons/staff.png';
+            if (/^(https?:|data:|\/)/i.test(url)) return url;
+            return '/' + url;
+        }
+
         if (!document.querySelector('script[src*="embed.tawk.to"]')) {
             window.Tawk_API = window.Tawk_API || {};
             window.Tawk_LoadStart = new Date();
+            // Gán sẵn visitor trước khi nạp embed.tawk.to để Tawk.to nhận đúng tên & email ngay lúc khởi tạo
+            bridge.syncTawkAttributes();
 
             const prevOnLoad = window.Tawk_API.onLoad;
             window.Tawk_API.onLoad = function () {
+                isTawkSynced = true;
                 if (typeof prevOnLoad === 'function') prevOnLoad();
                 bridge.syncTawkAttributes();
+                updateTawkSyncBadge();
+                // Ẩn bong bóng mặc định để kiểm soát mở widget sau khi có Tên + Email
+                if (typeof window.Tawk_API.hideWidget === 'function') {
+                    window.Tawk_API.hideWidget();
+                }
+            };
+
+            const prevOnChatStarted = window.Tawk_API.onChatStarted;
+            window.Tawk_API.onChatStarted = function () {
+                if (typeof prevOnChatStarted === 'function') prevOnChatStarted();
+                bridge.syncTawkAttributes();
+            };
+
+            const prevOnVisitorMsg = window.Tawk_API.onChatMessageVisitor;
+            window.Tawk_API.onChatMessageVisitor = function (msg) {
+                if (typeof prevOnVisitorMsg === 'function') prevOnVisitorMsg(msg);
+                const text = typeof msg === 'string' ? msg : (msg && (msg.message || msg.text) ? (msg.message || msg.text) : '');
+                if (text) {
+                    bridge.receiveTawkVisitorMessage(text);
+                }
+            };
+
+            const prevOnAgentMsg = window.Tawk_API.onChatMessageAgent;
+            window.Tawk_API.onChatMessageAgent = function (msg) {
+                if (typeof prevOnAgentMsg === 'function') prevOnAgentMsg(msg);
+                if (msg) {
+                    const text = typeof msg === 'string' ? msg : (msg.message || msg.text || '');
+                    if (text) {
+                        bridge.receiveTawkAgentMessage({
+                            messageText: text,
+                            senderName: (msg && msg.senderName) || 'Chuyên viên Tawk.to'
+                        });
+                    }
+                }
             };
 
             const s1 = document.createElement('script');
@@ -553,6 +668,480 @@
             } else {
                 document.head.appendChild(s1);
             }
+        }
+
+        const QUICK_PROMPTS = [
+            'Tư vấn du thuyền 5 sao Hạ Long',
+            'Báo giá phòng khách sạn',
+            'Ưu đãi & mã giảm giá hiện có',
+            'Chính sách hủy & đổi lịch'
+        ];
+
+        let activeChannel = 'tawk'; // Mặc định mở thẳng Tawk.to Live
+        let prevRenderedMsgCount = -1;
+
+        function openTawkFallbackPanel(dock) {
+            let panel = document.getElementById('dtv-tawk-fallback-panel');
+            if (!panel) {
+                if (!document.getElementById('dtv-tawk-luxury-style')) {
+                    const st = document.createElement('style');
+                    st.id = 'dtv-tawk-luxury-style';
+                    st.textContent = `
+                        @keyframes dtvChatPopIn {
+                            from { opacity: 0; transform: translateY(14px) scale(0.97); }
+                            to { opacity: 1; transform: translateY(0) scale(1); }
+                        }
+                        @keyframes dtvSpin {
+                            to { transform: rotate(360deg); }
+                        }
+                        #dtv-tawk-fallback-panel {
+                            animation: dtvChatPopIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+                        }
+                        #dtv-tawk-fallback-panel .dtv-chat-tab-btn {
+                            transition: all 0.18s ease;
+                        }
+                        #dtv-tawk-fallback-panel .dtv-chat-tab-btn:hover {
+                            filter: brightness(0.97);
+                        }
+                        #dtv-tawk-fallback-panel input:focus {
+                            border-color: #0d9488 !important;
+                            box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.14) !important;
+                        }
+                        @media (max-width: 520px) {
+                            #dtv-tawk-fallback-panel {
+                                left: 10px !important;
+                                right: 10px !important;
+                                bottom: 10px !important;
+                                width: auto !important;
+                                max-width: none !important;
+                                height: calc(100dvh - 24px) !important;
+                                max-height: calc(100dvh - 24px) !important;
+                                border-radius: 16px !important;
+                            }
+                            #dtv-zalo-tawk-dock {
+                                right: 14px !important;
+                                bottom: 86px !important;
+                            }
+                            #dtv-greeting-bubble {
+                                max-width: 235px !important;
+                                font-size: 12px !important;
+                            }
+                            #dtv-tawk-fallback-btn {
+                                right: 14px !important;
+                                bottom: 16px !important;
+                                width: 52px !important;
+                                height: 52px !important;
+                            }
+                        }
+                    `;
+                    document.head.appendChild(st);
+                }
+
+                panel = document.createElement('div');
+                panel.id = 'dtv-tawk-fallback-panel';
+                panel.style.cssText = 'position: fixed; bottom: 20px; right: 20px; width: 400px; max-width: calc(100vw - 24px); height: 620px; max-height: calc(100vh - 28px); z-index: 999999; background: #ffffff; border-radius: 20px; box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28), 0 0 0 1px rgba(15, 118, 110, 0.14); display: flex; flex-direction: column; overflow: hidden; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;';
+                panel.innerHTML = `
+                    <!-- COMPACT LUXURY HEADER -->
+                    <div style="background: linear-gradient(135deg, #0f766e 0%, #0284c7 100%); color: #ffffff; padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0;">
+                        <div style="display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1;">
+                            <div style="position: relative; flex-shrink: 0;">
+                                <img id="dtvUnifiedStaffAvatar" src="/images/icons/staff.png" alt="CSKH" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid rgba(255,255,255,0.85); background: rgba(255,255,255,0.92); padding: 2px; box-sizing: border-box; display: block;">
+                                <span style="position: absolute; bottom: -1px; right: -1px; width: 10px; height: 10px; border-radius: 50%; background: #4ade80; border: 2px solid #0f766e;"></span>
+                            </div>
+                            <div style="min-width: 0; flex: 1;">
+                                <div style="display: flex; align-items: center; gap: 6px;">
+                                    <span id="dtvUnifiedStaffName" style="font-weight: 700; font-size: 14.5px; letter-spacing: -0.01em; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Du Thuyền Việt</span>
+                                    <span id="dtvTawkSyncBadge" style="font-size: 9.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.18); color: #ffffff; white-space: nowrap; flex-shrink: 0;">24/7 Live</span>
+                                </div>
+                                <div id="dtvUnifiedStaffSub" style="font-size: 11px; color: rgba(240, 253, 250, 0.92); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                    <span id="dtvUnifiedStaffRole">Chuyên viên hỗ trợ</span> &middot; Trực tuyến 24/7
+                                </div>
+                            </div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+                            <a id="dtvTawkPopoutLink" href="${TAWK_DIRECT_URL}" target="_blank" rel="noopener noreferrer" title="Mở Tawk.to ở cửa sổ mới" style="width: 29px; height: 29px; padding: 0 !important; margin: 0 !important; line-height: 0; border-radius: 50%; background: rgba(255,255,255,0.18); color: #ffffff; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="display:block;margin:0 !important;pointer-events:none;"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                            </a>
+                            <button type="button" id="dtv-tawk-fallback-close" title="Đóng khung chat" style="width: 29px; height: 29px; padding: 0 !important; margin: 0 !important; line-height: 0; box-sizing: border-box; border-radius: 50%; border: none; background: rgba(255,255,255,0.2); color: #ffffff; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block;margin:0 !important;flex-shrink:0;pointer-events:none;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- COMPACT CHANNEL + IDENTITY BAR -->
+                    <div style="background: #f8fafc; border-bottom: 1px solid #e2e8f0; padding: 7px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0;">
+                        <div style="display: inline-flex; background: #e2e8f0; padding: 2px; border-radius: 999px; gap: 2px; flex-shrink: 0;">
+                            <button type="button" id="dtvTabTawk" class="dtv-chat-tab-btn" style="border: none; border-radius: 999px; padding: 4px 11px; font-size: 11px; font-weight: 700; cursor: pointer; background: #0f766e; color: #ffffff; white-space: nowrap;">Tawk.to Live</button>
+                            <button type="button" id="dtvTabBridge" class="dtv-chat-tab-btn" style="border: none; border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 600; cursor: pointer; background: transparent; color: #475569; white-space: nowrap;">Chat Nội Bộ</button>
+                        </div>
+                        <div id="dtvIdentityBar" style="display: none; align-items: center; gap: 6px; min-width: 0; flex: 1; justify-content: flex-end; font-size: 11px; color: #0f766e;">
+                            <span id="dtvIdentityLabel" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; max-width: 140px;" title=""></span>
+                            <button type="button" id="dtvBtnResetGuest" style="display: none; background: #ffffff; border: 1px solid #99f6e4; color: #0f766e; border-radius: 6px; padding: 2px 7px; font-size: 10px; font-weight: 700; cursor: pointer; flex-shrink: 0;">Đổi</button>
+                        </div>
+                        <a href="${HOTLINE_TEL}" style="color: #0284c7; font-size: 11px; font-weight: 700; text-decoration: none; white-space: nowrap; flex-shrink: 0;">Hotline</a>
+                    </div>
+
+                    <!-- MANDATORY PRE-CHAT IDENTITY GATE (LUXURY CARD) -->
+                    <div id="dtvGuestFormWrap" style="display: none; flex: 1; overflow-y: auto; padding: 22px 18px; background: linear-gradient(180deg, #f0fdfa 0%, #ffffff 48%); flex-direction: column; justify-content: center;">
+                        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 20px 18px; box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06);">
+                            <div style="display: inline-flex; align-items: center; gap: 6px; background: #ccfbf1; color: #0f766e; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; margin-bottom: 10px;">
+                                Kết nối Tawk.to Live 24/7
+                            </div>
+                            <div style="font-weight: 700; font-size: 16px; color: #0f172a; margin-bottom: 6px; line-height: 1.35;">Chào mừng Quý khách đến với Du Thuyền Việt</div>
+                            <div style="font-size: 12.5px; color: #64748b; margin-bottom: 16px; line-height: 1.5;">Vui lòng nhập <strong>Họ và tên</strong> cùng <strong>Email</strong> để hệ thống đồng bộ hồ sơ sang Tawk.to và kết nối chuyên viên tư vấn ngay lập tức.</div>
+                            <form id="dtvGuestIdentityForm" style="display: flex; flex-direction: column; gap: 10px;">
+                                <div>
+                                    <label style="display: block; font-size: 11.5px; font-weight: 700; color: #334155; margin-bottom: 4px;">Họ và tên *</label>
+                                    <input id="dtvGuestNameInput" type="text" placeholder="VD: Nguyễn Minh Anh" required style="width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 13px; outline: none; transition: all 0.2s;">
+                                </div>
+                                <div>
+                                    <label style="display: block; font-size: 11.5px; font-weight: 700; color: #334155; margin-bottom: 4px;">Email liên hệ *</label>
+                                    <input id="dtvGuestEmailInput" type="email" placeholder="VD: minhanh@gmail.com" required style="width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 13px; outline: none; transition: all 0.2s;">
+                                </div>
+                                <div id="dtvGuestErrBox" style="display: none; font-size: 12px; color: #dc2626; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 7px 10px; font-weight: 600;"></div>
+                                <button type="submit" id="dtvGuestSubmitBtn" style="margin-top: 4px; background: linear-gradient(135deg, #0f766e 0%, #0284c7 100%); color: #ffffff; border: none; border-radius: 10px; padding: 11px 14px; font-size: 13.5px; font-weight: 700; cursor: pointer; box-shadow: 0 8px 20px rgba(15, 118, 110, 0.28);">Bắt đầu chat trên Tawk.to &rarr;</button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- DEFAULT TAWK.TO LIVE PANEL -->
+                    <div id="dtvTawkIframePanelWrap" style="display: none; flex: 1; flex-direction: column; min-height: 0; background: #ffffff; position: relative;">
+                        <div id="dtvTawkLoader" style="position: absolute; inset: 0; background: #f8fafc; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; z-index: 2;">
+                            <div style="width: 30px; height: 30px; border: 3px solid #ccfbf1; border-top-color: #0f766e; border-radius: 50%; animation: dtvSpin 0.8s linear infinite;"></div>
+                            <div style="font-size: 12.5px; font-weight: 600; color: #475569;">Đang kết nối khung chat Tawk.to...</div>
+                        </div>
+                        <iframe id="dtv-tawk-fallback-iframe" title="Tawk.to Live Chat" style="width: 100%; flex: 1; border: none; background: #ffffff;" allow="microphone; camera"></iframe>
+                    </div>
+
+                    <!-- SECONDARY INTERNAL BRIDGE PANEL -->
+                    <div id="dtvBridgeBodyWrap" style="display: none; flex-direction: column; flex: 1; min-height: 0; background: #f8fafc;">
+                        <div id="dtvUnifiedMessages" style="flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px;"></div>
+
+                        <div id="dtvQuickPromptBar" style="padding: 6px 10px; background: #ffffff; border-top: 1px solid #e2e8f0; display: flex; gap: 6px; overflow-x: auto; flex-shrink: 0;">
+                            ${QUICK_PROMPTS.map(q => `<button type="button" class="dtv-quick-chip" data-q="${escapeHtml(q)}" style="white-space: nowrap; border: 1px solid #99f6e4; background: #f0fdfa; color: #0f766e; border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 600; cursor: pointer; flex-shrink: 0;">${escapeHtml(q)}</button>`).join('')}
+                        </div>
+
+                        <div id="dtvBridgeErrorBar" style="display: none; padding: 5px 12px; background: #fef2f2; color: #b91c1c; font-size: 11.5px; border-top: 1px solid #fecaca; flex-shrink: 0;"></div>
+
+                        <form id="dtvUnifiedSendForm" style="padding: 10px 12px; background: #ffffff; border-top: 1px solid #e2e8f0; display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+                            <input id="dtvUnifiedMsgInput" type="text" placeholder="Nhập câu hỏi cần tư vấn..." autocomplete="off" style="flex: 1; min-width: 0; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 999px; font-size: 13px; outline: none;">
+                            <button type="submit" id="dtvUnifiedSendBtn" title="Gửi tin nhắn" style="width: 36px; height: 36px; padding: 0 !important; margin: 0 !important; line-height: 0; border: none; border-radius: 50%; background: #0f766e; color: #ffffff; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block;margin:0 !important;pointer-events:none;"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                            </button>
+                        </form>
+                    </div>
+                `;
+                document.body.appendChild(panel);
+
+                const closePanelBtn = document.getElementById('dtv-tawk-fallback-close');
+                const tabBridge = document.getElementById('dtvTabBridge');
+                const tabTawk = document.getElementById('dtvTabTawk');
+                const bridgeWrap = document.getElementById('dtvBridgeBodyWrap');
+                const tawkWrap = document.getElementById('dtvTawkIframePanelWrap');
+                const tawkLoader = document.getElementById('dtvTawkLoader');
+                const tawkIframe = document.getElementById('dtv-tawk-fallback-iframe');
+                const tawkPopoutLink = document.getElementById('dtvTawkPopoutLink');
+                const guestForm = document.getElementById('dtvGuestIdentityForm');
+                const guestNameInput = document.getElementById('dtvGuestNameInput');
+                const guestEmailInput = document.getElementById('dtvGuestEmailInput');
+                const guestErrBox = document.getElementById('dtvGuestErrBox');
+                const btnResetGuest = document.getElementById('dtvBtnResetGuest');
+                const sendForm = document.getElementById('dtvUnifiedSendForm');
+                const msgInput = document.getElementById('dtvUnifiedMsgInput');
+                const sendBtn = document.getElementById('dtvUnifiedSendBtn');
+
+                let lastLoadedTawkIdentityKey = '';
+
+                if (tawkIframe && tawkLoader) {
+                    tawkIframe.addEventListener('load', () => {
+                        tawkLoader.style.display = 'none';
+                    });
+                }
+
+                function buildTawkDirectUrl(identity) {
+                    const params = new URLSearchParams();
+                    if (identity && identity.name) params.set('name', identity.name);
+                    if (identity && identity.email) params.set('email', identity.email);
+                    const qs = params.toString();
+                    return qs ? `${TAWK_DIRECT_URL}?${qs}` : TAWK_DIRECT_URL;
+                }
+
+                function applyTabVisuals(mode) {
+                    if (mode === 'tawk') {
+                        tabTawk.style.background = '#0f766e';
+                        tabTawk.style.color = '#ffffff';
+                        tabTawk.style.fontWeight = '700';
+                        tabBridge.style.background = 'transparent';
+                        tabBridge.style.color = '#475569';
+                        tabBridge.style.fontWeight = '600';
+                    } else {
+                        tabBridge.style.background = '#0f766e';
+                        tabBridge.style.color = '#ffffff';
+                        tabBridge.style.fontWeight = '700';
+                        tabTawk.style.background = 'transparent';
+                        tabTawk.style.color = '#475569';
+                        tabTawk.style.fontWeight = '600';
+                    }
+                }
+
+                function switchChannel(mode) {
+                    activeChannel = mode === 'bridge' ? 'bridge' : 'tawk';
+                    applyTabVisuals(activeChannel);
+
+                    const snap = bridge.getState();
+                    const isVerified = !!(snap.identity && snap.identity.isVerified);
+                    if (!isVerified) {
+                        bridgeWrap.style.display = 'none';
+                        tawkWrap.style.display = 'none';
+                        if (guestErrBox && mode === 'tawk') {
+                            guestErrBox.style.display = 'none';
+                        }
+                        if (guestNameInput) guestNameInput.focus();
+                        return;
+                    }
+
+                    if (activeChannel === 'tawk') {
+                        bridgeWrap.style.display = 'none';
+                        tawkWrap.style.display = 'flex';
+                        bridge.syncTawkAttributes();
+                        const directUrl = buildTawkDirectUrl(snap.identity);
+                        if (tawkPopoutLink) tawkPopoutLink.href = directUrl;
+                        const idKey = `${snap.identity.name || ''}|${snap.identity.email || ''}`;
+                        if (tawkIframe && (!tawkIframe.getAttribute('src') || lastLoadedTawkIdentityKey !== idKey)) {
+                            lastLoadedTawkIdentityKey = idKey;
+                            if (tawkLoader) tawkLoader.style.display = 'flex';
+                            tawkIframe.setAttribute('src', directUrl);
+                        }
+                    } else {
+                        tawkWrap.style.display = 'none';
+                        bridgeWrap.style.display = 'flex';
+                    }
+                }
+
+                tabBridge.addEventListener('click', () => switchChannel('bridge'));
+                tabTawk.addEventListener('click', () => switchChannel('tawk'));
+
+                closePanelBtn.addEventListener('click', () => {
+                    panel.style.display = 'none';
+                    if (dock) dock.style.display = 'flex';
+                    const fbBtn = document.getElementById('dtv-tawk-fallback-btn');
+                    if (fbBtn) fbBtn.style.display = 'inline-flex';
+                });
+
+                guestForm.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    guestErrBox.style.display = 'none';
+                    const r = await bridge.submitGuestInfo(guestNameInput.value, guestEmailInput.value);
+                    if (!r.ok && r.error) {
+                        guestErrBox.textContent = r.error;
+                        guestErrBox.style.display = 'block';
+                        return;
+                    }
+                    bridge.syncTawkAttributes();
+                    if ((activeChannel || 'tawk') === 'tawk' && launchNativeTawkWithIdentity(dock)) {
+                        return;
+                    }
+                    switchChannel(activeChannel || 'tawk');
+                });
+
+                btnResetGuest.addEventListener('click', () => {
+                    lastLoadedTawkIdentityKey = '';
+                    if (tawkIframe) tawkIframe.removeAttribute('src');
+                    bridge.resetGuestInfo();
+                });
+
+                sendForm.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const snap = bridge.getState();
+                    if (!snap.identity || !snap.identity.isVerified) {
+                        bridge.emitNeedsIdentity();
+                        if (guestNameInput) guestNameInput.focus();
+                        return;
+                    }
+                    const text = msgInput.value.trim();
+                    if (!text) return;
+                    const res = await bridge.sendCustomerMessage(text);
+                    if (res.ok) {
+                        msgInput.value = '';
+                    }
+                });
+
+                panel.querySelectorAll('.dtv-quick-chip').forEach(btn => {
+                    btn.addEventListener('click', async () => {
+                        const q = btn.getAttribute('data-q') || '';
+                        if (!q) return;
+                        const snap = bridge.getState();
+                        if (!snap.identity.isVerified) {
+                            bridge.emitNeedsIdentity();
+                            if (guestNameInput) guestNameInput.focus();
+                            return;
+                        }
+                        await bridge.sendCustomerMessage(q);
+                    });
+                });
+
+                function renderBridgeState(snap) {
+                    const staffNameEl = document.getElementById('dtvUnifiedStaffName');
+                    const staffRoleEl = document.getElementById('dtvUnifiedStaffRole');
+                    const staffAvatarEl = document.getElementById('dtvUnifiedStaffAvatar');
+                    const idBar = document.getElementById('dtvIdentityBar');
+                    const idLabel = document.getElementById('dtvIdentityLabel');
+                    const guestWrap = document.getElementById('dtvGuestFormWrap');
+                    const msgListEl = document.getElementById('dtvUnifiedMessages');
+                    const errBar = document.getElementById('dtvBridgeErrorBar');
+                    const isVerified = !!(snap.identity && snap.identity.isVerified);
+
+                    if (staffNameEl) {
+                        staffNameEl.textContent = (snap.assignedStaff && snap.assignedStaff.name) || 'Du Thuyền Việt';
+                    }
+                    if (staffRoleEl) {
+                        staffRoleEl.textContent = (snap.assignedStaff && snap.assignedStaff.role) || 'Chuyên viên hỗ trợ';
+                    }
+                    if (staffAvatarEl) {
+                        staffAvatarEl.src = resolveAssetUrl(snap.assignedStaff && snap.assignedStaff.avatar);
+                    }
+
+                    if (isVerified) {
+                        guestWrap.style.display = 'none';
+                        idBar.style.display = 'flex';
+                        idLabel.textContent = snap.identity.name || snap.identity.email || '';
+                        idLabel.title = `${snap.identity.name} · ${snap.identity.email}`;
+                        btnResetGuest.style.display = snap.identity.isLoggedIn ? 'none' : 'inline-block';
+                        if (msgInput) {
+                            msgInput.disabled = false;
+                            msgInput.placeholder = 'Nhập câu hỏi cần tư vấn...';
+                            msgInput.style.background = '#ffffff';
+                        }
+                        if (sendBtn) {
+                            sendBtn.disabled = false;
+                            sendBtn.style.opacity = '1';
+                            sendBtn.style.cursor = 'pointer';
+                        }
+                        switchChannel(activeChannel || 'tawk');
+                    } else {
+                        idBar.style.display = 'none';
+                        bridgeWrap.style.display = 'none';
+                        tawkWrap.style.display = 'none';
+                        guestWrap.style.display = 'flex';
+                        applyTabVisuals(activeChannel || 'tawk');
+                        if (guestNameInput && !guestNameInput.value && snap.identity && snap.identity.name) {
+                            guestNameInput.value = snap.identity.name;
+                        }
+                        if (guestEmailInput && !guestEmailInput.value && snap.identity && snap.identity.email) {
+                            guestEmailInput.value = snap.identity.email;
+                        }
+                        if (msgInput) {
+                            msgInput.disabled = true;
+                            msgInput.placeholder = 'Nhập Họ tên & Email ở trên để mở chat...';
+                            msgInput.style.background = '#f1f5f9';
+                        }
+                        if (sendBtn) {
+                            sendBtn.disabled = true;
+                            sendBtn.style.opacity = '0.5';
+                            sendBtn.style.cursor = 'not-allowed';
+                        }
+                    }
+
+                    if (errBar) {
+                        if (snap.error) {
+                            errBar.textContent = snap.error;
+                            errBar.style.display = 'block';
+                        } else {
+                            errBar.style.display = 'none';
+                        }
+                    }
+
+                    if (msgListEl) {
+                        const msgs = Array.isArray(snap.messages) ? snap.messages : [];
+                        if (msgs.length === 0) {
+                            msgListEl.innerHTML = `
+                                <div style="align-self: flex-start; max-width: 90%; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 4px 14px 14px 14px; padding: 10px 12px; font-size: 12.8px; line-height: 1.5; color: #1e293b; box-shadow: 0 1px 4px rgba(15,23,42,0.06);">
+                                    <div style="font-weight: 700; color: #0f766e; margin-bottom: 3px;">Kính chào Quý khách</div>
+                                    Quý khách vui lòng gửi câu hỏi hoặc chọn chủ đề gợi ý bên dưới để chuyên viên tư vấn Du Thuyền Việt hỗ trợ kịp thời.
+                                </div>
+                            `;
+                        } else {
+                            msgListEl.innerHTML = msgs.map(m => {
+                                const isCustomer = m.senderType === 'Customer';
+                                const timeTxt = formatVnTime(m.sentAt);
+                                if (isCustomer) {
+                                    return `
+                                        <div style="align-self: flex-end; max-width: 85%; display: flex; flex-direction: column; align-items: flex-end;">
+                                            <div style="background: #0f766e; color: #ffffff; border-radius: 14px 14px 4px 14px; padding: 9px 12px; font-size: 12.8px; line-height: 1.45; word-break: break-word; box-shadow: 0 2px 6px rgba(15,118,110,0.18);">${escapeHtml(m.messageText)}</div>
+                                            ${timeTxt ? `<div style="font-size: 10px; color: #64748b; margin-top: 3px; padding-right: 4px;">${escapeHtml(timeTxt)}</div>` : ''}
+                                        </div>
+                                    `;
+                                }
+                                const av = resolveAssetUrl(m.senderAvatar || (snap.assignedStaff && snap.assignedStaff.avatar));
+                                const roleLabel = m.senderRole || (snap.assignedStaff && snap.assignedStaff.role) || 'Chuyên viên hỗ trợ';
+                                return `
+                                    <div style="align-self: flex-start; max-width: 90%; display: flex; align-items: flex-start; gap: 8px;">
+                                        <img src="${escapeHtml(av)}" alt="CSKH" style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 1.5px solid #2dd4bf; background: #f0fdfa; flex-shrink: 0; margin-top: 2px;">
+                                        <div style="min-width: 0;">
+                                            <div style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-bottom: 3px;">
+                                                <span style="font-weight: 700; font-size: 11.5px; color: #0f172a;">${escapeHtml(m.senderName || (snap.assignedStaff && snap.assignedStaff.name) || 'Chuyên viên hỗ trợ')}</span>
+                                                <span style="font-size: 10px; font-weight: 600; color: #0f766e; background: #ccfbf1; padding: 1px 6px; border-radius: 999px;">${escapeHtml(roleLabel)}</span>
+                                            </div>
+                                            <div style="background: #ffffff; color: #1e293b; border: 1px solid #cbd5e1; border-radius: 4px 14px 14px 14px; padding: 9px 12px; font-size: 12.8px; line-height: 1.45; word-break: break-word; box-shadow: 0 1px 4px rgba(15,23,42,0.06);">${escapeHtml(m.messageText)}</div>
+                                            ${timeTxt ? `<div style="font-size: 10px; color: #64748b; margin-top: 3px; padding-left: 2px;">${escapeHtml(timeTxt)}</div>` : ''}
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('');
+                        }
+
+                        if (msgs.length !== prevRenderedMsgCount) {
+                            prevRenderedMsgCount = msgs.length;
+                            msgListEl.scrollTop = msgListEl.scrollHeight;
+                        }
+                    }
+                }
+
+                bridge.subscribe(renderBridgeState);
+            }
+
+            panel.style.display = 'flex';
+            if (dock) dock.style.display = 'none';
+            const fbBtn = document.getElementById('dtv-tawk-fallback-btn');
+            if (fbBtn) fbBtn.style.display = 'none';
+            updateTawkSyncBadge();
+            bridge.refreshIdentity();
+            bridge.pollMessages();
+        }
+
+        function launchNativeTawkWithIdentity(dock) {
+            if (!isTawkSynced || !window.Tawk_API || typeof window.Tawk_API.maximize !== 'function') {
+                return false;
+            }
+            const snap = bridge.getState();
+            if (!snap.identity || !snap.identity.isVerified) return false;
+
+            const panel = document.getElementById('dtv-tawk-fallback-panel');
+            if (panel) panel.style.display = 'none';
+            if (dock) dock.style.display = 'none';
+            const fbBtn = document.getElementById('dtv-tawk-fallback-btn');
+            if (fbBtn) fbBtn.style.display = 'none';
+
+            // Đồng bộ Tên + Email vào phiên widget JS Tawk.to gốc trước khi mở khung chat
+            bridge.syncTawkAttributes();
+            if (typeof window.Tawk_API.showWidget === 'function') {
+                window.Tawk_API.showWidget();
+            }
+            setTimeout(() => {
+                bridge.syncTawkAttributes();
+                if (window.Tawk_API && typeof window.Tawk_API.maximize === 'function') {
+                    window.Tawk_API.maximize();
+                }
+            }, 120);
+            return true;
+        }
+
+        function openPreferredTawkChat(dock) {
+            const snap = bridge.getState();
+            if (snap.identity && snap.identity.isVerified && launchNativeTawkWithIdentity(dock)) {
+                return;
+            }
+            openTawkFallbackPanel(dock);
         }
 
         function injectZaloAndGreetingDock() {
@@ -574,7 +1163,7 @@
                 const bubble = document.createElement('div');
                 bubble.id = 'dtv-greeting-bubble';
                 bubble.style.cssText = 'pointer-events: auto; max-width: 265px; background: #ffffff; color: #0f172a; border: 1px solid #ccfbf1; border-radius: 16px; padding: 11px 30px 11px 13px; font-size: 12.5px; line-height: 1.45; box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16); position: relative; cursor: pointer;';
-                bubble.innerHTML = '<div style="font-weight:700; color:#0f766e; margin-bottom:3px; display:flex; align-items:center; gap:6px;"><img src="/images/icons/review-chat.png" alt="" style="width:15px; height:15px; object-fit:contain;"><span>Xin chào Quý khách!</span></div><div style="color:#334155;">Cần tư vấn Du thuyền &amp; Khách sạn Hạ Long 24/7, bấm để chat ngay nhé!</div>';
+                bubble.innerHTML = '<div style="font-weight:700; color:#0f766e; margin-bottom:3px; display:flex; align-items:center; gap:6px;"><img src="/images/icons/review-chat.png" alt="" style="width:15px; height:15px; object-fit:contain;"><span>Hỗ Trợ Trực Tuyến 24/7</span></div><div style="color:#334155;">Tư vấn đặt Du thuyền và Khách sạn Vịnh Hạ Long. Nhấn để bắt đầu trò chuyện.</div>';
 
                 const closeBtn = document.createElement('button');
                 closeBtn.id = 'dtv-greeting-close';
@@ -592,9 +1181,7 @@
                 bubble.appendChild(closeBtn);
 
                 bubble.addEventListener('click', () => {
-                    if (window.Tawk_API && typeof window.Tawk_API.maximize === 'function') {
-                        window.Tawk_API.maximize();
-                    }
+                    openPreferredTawkChat(dock);
                 });
 
                 dock.appendChild(bubble);
@@ -621,6 +1208,27 @@
             dock.appendChild(messengerBtn);
             document.body.appendChild(dock);
 
+            // Nút chat chính hợp nhất (mặc định mở thẳng Tawk.to Live + giao diện Du Thuyền Việt 5 sao)
+            const fallbackBtn = document.createElement('button');
+            fallbackBtn.id = 'dtv-tawk-fallback-btn';
+            fallbackBtn.type = 'button';
+            fallbackBtn.title = 'Chat trực tiếp 24/7 (Tawk.to Live)';
+            fallbackBtn.setAttribute('aria-label', 'Mở khung chat Tawk.to Live');
+            fallbackBtn.style.cssText = 'position: fixed; bottom: 20px; right: 20px; width: 58px; height: 58px; padding: 0 !important; margin: 0 !important; line-height: 0; border: 2px solid rgba(255,255,255,0.35); border-radius: 50%; background: linear-gradient(135deg, #042f2e 0%, #0f766e 55%, #0284c7 100%); color: #ffffff; cursor: pointer; z-index: 999991; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 12px 30px rgba(15, 118, 110, 0.45); transition: transform 0.2s ease, box-shadow 0.2s ease;';
+            fallbackBtn.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="display:block;margin:0 !important;pointer-events:none;"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg><span style="position:absolute; top:2px; right:2px; width:12px; height:12px; border-radius:50%; background:#4ade80; border:2px solid #ffffff; box-shadow:0 0 8px rgba(74,222,128,0.85); pointer-events:none;"></span>';
+            fallbackBtn.addEventListener('mouseenter', () => {
+                fallbackBtn.style.transform = 'scale(1.07)';
+                fallbackBtn.style.boxShadow = '0 14px 34px rgba(15, 118, 110, 0.56)';
+            });
+            fallbackBtn.addEventListener('mouseleave', () => {
+                fallbackBtn.style.transform = 'scale(1)';
+                fallbackBtn.style.boxShadow = '0 12px 30px rgba(15, 118, 110, 0.45)';
+            });
+            fallbackBtn.addEventListener('click', () => {
+                openPreferredTawkChat(dock);
+            });
+            document.body.appendChild(fallbackBtn);
+
             window.Tawk_API = window.Tawk_API || {};
             const prevMax = window.Tawk_API.onChatMaximized;
             window.Tawk_API.onChatMaximized = function () {
@@ -632,7 +1240,11 @@
             const prevMin = window.Tawk_API.onChatMinimized;
             window.Tawk_API.onChatMinimized = function () {
                 if (typeof prevMin === 'function') prevMin();
+                if (window.Tawk_API && typeof window.Tawk_API.hideWidget === 'function') {
+                    window.Tawk_API.hideWidget();
+                }
                 dock.style.display = 'flex';
+                fallbackBtn.style.display = 'inline-flex';
             };
         }
 

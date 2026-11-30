@@ -323,8 +323,27 @@
         (function () {
             let appliedPromo = null;
             let selectedItemIds = new Set();
+            let hasInitializedSelection = false;
             let preferredGateway = 'VietQR';
             let activePromosList = [];
+
+            function getTodayIso() {
+                const now = new Date();
+                const y = now.getFullYear();
+                const m = String(now.getMonth() + 1).padStart(2, '0');
+                const d = String(now.getDate()).padStart(2, '0');
+                return `${y}-${m}-${d}`;
+            }
+
+            function addDaysIso(isoDate, days) {
+                const d = new Date((isoDate || getTodayIso()) + 'T00:00:00');
+                if (isNaN(d.getTime())) return getTodayIso();
+                d.setDate(d.getDate() + days);
+                const y = d.getFullYear();
+                const m = String(d.getMonth() + 1).padStart(2, '0');
+                const day = String(d.getDate()).padStart(2, '0');
+                return `${y}-${m}-${day}`;
+            }
 
             function formatVnd(amount) {
                 return new Intl.NumberFormat('vi-VN').format(Math.round(Number(amount) || 0)) + ' đ';
@@ -342,7 +361,6 @@
 
             function getSelectedItems() {
                 const all = window.DtvCart.getItems();
-                if (selectedItemIds.size === 0) return all;
                 return all.filter(it => selectedItemIds.has(it.id));
             }
 
@@ -486,12 +504,17 @@
                     return;
                 }
 
-                // Khởi tạo chọn tất cả nếu chưa có
+                // Chỉ tự động chọn tất cả ở lần tải đầu tiên; giữ nguyên khi người dùng chủ động bỏ chọn
                 const currentIds = new Set(items.map(x => x.id));
                 selectedItemIds.forEach(id => { if (!currentIds.has(id)) selectedItemIds.delete(id); });
-                if (selectedItemIds.size === 0) {
+                if (!hasInitializedSelection) {
                     items.forEach(x => selectedItemIds.add(x.id));
+                    hasInitializedSelection = true;
                 }
+                const chkAllEl = document.getElementById('chkSelectAllCart');
+                if (chkAllEl) chkAllEl.checked = items.length > 0 && selectedItemIds.size === items.length;
+
+                const todayStr = getTodayIso();
 
                 emptyBox.style.display = 'none';
                 layoutBox.style.display = 'grid';
@@ -526,11 +549,11 @@
                                     <div class="hotel-edit-grid">
                                         <div>
                                             <label>Ngày nhận phòng</label>
-                                            <input type="date" class="inp-hotel-checkin" data-id="${item.id}" value="${item.checkInDate || ''}">
+                                            <input type="date" class="inp-hotel-checkin" data-id="${item.id}" min="${todayStr}" value="${item.checkInDate || todayStr}">
                                         </div>
                                         <div>
                                             <label>Ngày trả phòng</label>
-                                            <input type="date" class="inp-hotel-checkout" data-id="${item.id}" value="${item.checkOutDate || ''}">
+                                            <input type="date" class="inp-hotel-checkout" data-id="${item.id}" min="${addDaysIso(item.checkInDate || todayStr, 1)}" value="${item.checkOutDate || addDaysIso(todayStr, 1)}">
                                         </div>
                                         <div>
                                             <label>Số phòng</label>
@@ -734,7 +757,7 @@
                     chip.addEventListener('click', () => {
                         document.querySelectorAll('#walletGatewayGrid .pay-method-chip').forEach(c => c.classList.remove('active'));
                         chip.classList.add('active');
-                        preferredGateway = chip.getAttribute('data-gw') || 'VIETQR';
+                        preferredGateway = chip.getAttribute('data-gw') || 'VietQR';
                     });
                 });
 
@@ -804,19 +827,26 @@
                     if (!item) return;
 
                     if (target.classList.contains('inp-hotel-checkin')) {
-                        const nextIn = target.value;
+                        const todayStr = getTodayIso();
+                        let nextIn = target.value;
+                        if (!nextIn || nextIn < todayStr) {
+                            const msg = `Ngày nhận phòng không được nhỏ hơn ngày hôm nay (${todayStr}).`;
+                            if (window.Popup) window.Popup.show('Ngày nhận phòng không hợp lệ', msg, 'warning');
+                            else alert(msg);
+                            nextIn = todayStr;
+                        }
                         let nextOut = item.checkOutDate;
-                        if (nextIn >= nextOut) {
-                            const d = new Date(nextIn);
-                            d.setDate(d.getDate() + 1);
-                            nextOut = d.toISOString().split('T')[0];
+                        if (!nextOut || nextIn >= nextOut) {
+                            nextOut = addDaysIso(nextIn, 1);
                         }
                         window.DtvCart.updateItem(id, { checkInDate: nextIn, checkOutDate: nextOut });
                         renderCart();
                     } else if (target.classList.contains('inp-hotel-checkout')) {
                         const nextOut = target.value;
-                        if (nextOut <= item.checkInDate) {
-                            alert('Ngày trả phòng phải sau ngày nhận phòng ít nhất 1 đêm.');
+                        if (!nextOut || nextOut <= item.checkInDate) {
+                            const msg = 'Ngày trả phòng phải sau ngày nhận phòng ít nhất 1 đêm.';
+                            if (window.Popup) window.Popup.show('Ngày trả phòng không hợp lệ', msg, 'warning');
+                            else alert(msg);
                             renderCart();
                             return;
                         }
@@ -897,65 +927,87 @@
 
                     const sharedBookingCode = 'CART' + Date.now().toString(36).toUpperCase();
                     const promoCode = appliedPromo ? appliedPromo.code : null;
+                    const todayStr = getTodayIso();
+
+                    const cruisePayload = [];
+                    const hotelPayload = [];
+
+                    for (const item of items) {
+                        if (item.type === 'cruise') {
+                            const cabins = Array.isArray(item.cabins) ? item.cabins : [];
+                            let remainingGuests = Math.max(1, Number(item.numberOfGuests) || 1);
+                            cabins.forEach((c, idx) => {
+                                const qty = Math.max(1, Number(c.quantity) || 1);
+                                const cap = Math.max(1, Number(c.maxOccupancy) || 2) * qty;
+                                const isLast = idx === cabins.length - 1;
+                                const assignedGuests = isLast
+                                    ? Math.min(cap, Math.max(1, remainingGuests))
+                                    : Math.min(cap, Math.max(1, remainingGuests - (cabins.length - 1 - idx)));
+                                remainingGuests = Math.max(1, remainingGuests - assignedGuests);
+                                cruisePayload.push({
+                                    scheduleId: Number(item.scheduleId),
+                                    cabinTypeId: Number(c.cabinTypeId),
+                                    numberOfRooms: qty,
+                                    numberOfGuests: assignedGuests
+                                });
+                            });
+                        } else if (item.type === 'hotel') {
+                            if (!item.checkInDate || item.checkInDate < todayStr) {
+                                errBox.style.display = 'block';
+                                errBox.textContent = `Ngày nhận phòng của ${item.name} không được nhỏ hơn hôm nay (${todayStr}).`;
+                                btn.disabled = false;
+                                btn.textContent = 'Xác Nhận & Chuyển Tới Cổng Thanh Toán →';
+                                return;
+                            }
+                            if (!item.checkOutDate || item.checkOutDate <= item.checkInDate) {
+                                errBox.style.display = 'block';
+                                errBox.textContent = `Ngày trả phòng của ${item.name} phải sau ngày nhận phòng ít nhất 1 đêm.`;
+                                btn.disabled = false;
+                                btn.textContent = 'Xác Nhận & Chuyển Tới Cổng Thanh Toán →';
+                                return;
+                            }
+                            hotelPayload.push({
+                                hotelRoomTypeId: Number(item.hotelRoomTypeId),
+                                checkInDate: item.checkInDate,
+                                checkOutDate: item.checkOutDate,
+                                numberOfRooms: Math.max(1, Number(item.quantity) || 1),
+                                numberOfGuests: Math.max(1, Number(item.numberOfGuests) || 1)
+                            });
+                        }
+                    }
 
                     try {
+                        const res = await fetch('/api/Bookings/CheckoutCart', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Authorization': 'Bearer ' + token
+                            },
+                            body: JSON.stringify({
+                                bookingCode: sharedBookingCode,
+                                contactName,
+                                contactPhone,
+                                contactEmail,
+                                note,
+                                promotionCode: promoCode,
+                                cruiseItems: cruisePayload,
+                                hotelItems: hotelPayload
+                            })
+                        });
+
+                        const result = await res.json().catch(() => ({}));
+                        if (!res.ok) {
+                            throw new Error(result.message || 'Không thể khởi tạo đơn hàng Sổ Hải Trình.');
+                        }
+
+                        // Chỉ xóa các mục đã thanh toán khỏi giỏ sau khi toàn bộ Transaction thành công
                         for (const item of items) {
-                            if (item.type === 'cruise') {
-                                for (const [idx, c] of (item.cabins || []).entries()) {
-                                    const res = await fetch('/api/Bookings', {
-                                        method: 'POST',
-                                        headers: {
-                                            'Content-Type': 'application/json',
-                                            'Authorization': 'Bearer ' + token
-                                        },
-                                        body: JSON.stringify({
-                                            bookingCode: sharedBookingCode,
-                                            scheduleId: item.scheduleId,
-                                            cabinTypeId: c.cabinTypeId,
-                                            numberOfRooms: c.quantity,
-                                            numberOfGuests: item.numberOfGuests,
-                                            contactName,
-                                            contactPhone,
-                                            contactEmail,
-                                            note,
-                                            promotionCode: promoCode
-                                        })
-                                    });
-                                    if (!res.ok) {
-                                        const err = await res.json().catch(() => ({}));
-                                        throw new Error(err.message || `Không thể đặt ${item.name} (${safeCabinName(c, idx)}).`);
-                                    }
-                                }
-                            } else if (item.type === 'hotel') {
-                                const res = await fetch('/api/Bookings/Hotel', {
-                                    method: 'POST',
-                                    headers: {
-                                        'Content-Type': 'application/json',
-                                        'Authorization': 'Bearer ' + token
-                                    },
-                                    body: JSON.stringify({
-                                        bookingCode: sharedBookingCode,
-                                        hotelRoomTypeId: item.hotelRoomTypeId,
-                                        checkInDate: item.checkInDate,
-                                        checkOutDate: item.checkOutDate,
-                                        numberOfRooms: item.quantity,
-                                        numberOfGuests: item.numberOfGuests,
-                                        contactName,
-                                        contactPhone,
-                                        contactEmail,
-                                        note,
-                                        promotionCode: promoCode
-                                    })
-                                });
-                                if (!res.ok) {
-                                    const err = await res.json().catch(() => ({}));
-                                    throw new Error(err.message || `Không thể đặt ${item.name} (${item.subtitle}).`);
-                                }
-                            }
+                            selectedItemIds.delete(item.id);
                             window.DtvCart.removeItem(item.id);
                         }
 
-                        window.location.href = `/checkout.html?bookingCode=${encodeURIComponent(sharedBookingCode)}&method=${encodeURIComponent(preferredGateway)}&plan=${isDeposit ? 'deposit' : 'full'}`;
+                        const finalCode = result.bookingCode || sharedBookingCode;
+                        window.location.href = `/checkout.html?bookingCode=${encodeURIComponent(finalCode)}&method=${encodeURIComponent(preferredGateway)}&plan=${isDeposit ? 'deposit' : 'full'}`;
                     } catch (ex) {
                         errBox.style.display = 'block';
                         errBox.textContent = ex.message || 'Có lỗi xảy ra khi khởi tạo đơn thanh toán.';

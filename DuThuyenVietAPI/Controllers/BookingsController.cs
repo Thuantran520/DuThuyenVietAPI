@@ -3,6 +3,7 @@ using DuThuyenVietAPI.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Data;
 using System.Security.Claims;
 
 namespace DuThuyenVietAPI.Controllers;
@@ -552,6 +553,254 @@ public class BookingsController : ControllerBase
         catch (Exception ex)
         {
             return StatusCode(500, new { message = "Lỗi server: " + ex.Message });
+        }
+    }
+
+    public class CartCheckoutCruiseItemDto
+    {
+        public int ScheduleId { get; set; }
+        public int CabinTypeId { get; set; }
+        public int NumberOfRooms { get; set; } = 1;
+        public int NumberOfGuests { get; set; } = 2;
+    }
+
+    public class CartCheckoutHotelItemDto
+    {
+        public int HotelRoomTypeId { get; set; }
+        public string CheckInDate { get; set; } = string.Empty;
+        public string CheckOutDate { get; set; } = string.Empty;
+        public int NumberOfRooms { get; set; } = 1;
+        public int NumberOfGuests { get; set; } = 2;
+    }
+
+    public class CartCheckoutRequestDto
+    {
+        public string? BookingCode { get; set; }
+        public string ContactName { get; set; } = string.Empty;
+        public string ContactPhone { get; set; } = string.Empty;
+        public string ContactEmail { get; set; } = string.Empty;
+        public string? Note { get; set; }
+        public string? PromotionCode { get; set; }
+        public List<CartCheckoutCruiseItemDto> CruiseItems { get; set; } = new();
+        public List<CartCheckoutHotelItemDto> HotelItems { get; set; } = new();
+    }
+
+    /// <summary>
+    /// Thanh toán nguyên tử toàn bộ Sổ Hải Trình (Du thuyền + Khách sạn) trong 1 Transaction Serializable:
+    /// Chống bán vượt phòng (race condition), chống đơn mồ côi khi 1 mục lỗi, kiểm tra ngày quá khứ & chỉ trừ 1 lượt Voucher.
+    /// </summary>
+    [HttpPost("CheckoutCart")]
+    public async Task<IActionResult> CheckoutCart([FromBody] CartCheckoutRequestDto dto)
+    {
+        if (dto == null) return BadRequest(new { message = "Dữ liệu thanh toán không hợp lệ." });
+
+        var cruiseItems = dto.CruiseItems ?? new List<CartCheckoutCruiseItemDto>();
+        var hotelItems = dto.HotelItems ?? new List<CartCheckoutHotelItemDto>();
+        if (!cruiseItems.Any() && !hotelItems.Any())
+            return BadRequest(new { message = "Vui lòng chọn ít nhất 1 mục trong Sổ Hải Trình để thanh toán." });
+
+        if (string.IsNullOrWhiteSpace(dto.ContactName) || string.IsNullOrWhiteSpace(dto.ContactPhone) || string.IsNullOrWhiteSpace(dto.ContactEmail))
+            return BadRequest(new { message = "Vui lòng nhập đầy đủ Họ tên, Số điện thoại và Email liên hệ." });
+
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        var sharedBookingCode = !string.IsNullOrWhiteSpace(dto.BookingCode)
+            ? dto.BookingCode.Trim()
+            : "CART" + DateTime.Now.ToString("yyyyMMddHHmmss") + new Random().Next(100, 999);
+
+        await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        try
+        {
+            Promotion? promotion = null;
+            if (!string.IsNullOrWhiteSpace(dto.PromotionCode))
+            {
+                var promoCodeUpper = dto.PromotionCode.Trim().ToUpper();
+                promotion = await _context.Promotions
+                    .FirstOrDefaultAsync(p => p.Code.ToUpper() == promoCodeUpper && p.IsActive);
+
+                if (promotion == null)
+                    return BadRequest(new { message = "Mã giảm giá không tồn tại hoặc đã bị khóa." });
+
+                var now = DateTime.Now;
+                if (now < promotion.StartDate)
+                    return BadRequest(new { message = $"Mã giảm giá chỉ có hiệu lực từ ngày {promotion.StartDate:dd/MM/yyyy}." });
+                if (promotion.EndDate.HasValue && now > promotion.EndDate.Value)
+                    return BadRequest(new { message = "Mã giảm giá này đã hết hạn sử dụng." });
+                if (promotion.UsageLimit.HasValue && promotion.UsageLimit.Value > 0 && promotion.UsedCount >= promotion.UsageLimit.Value)
+                    return BadRequest(new { message = "Mã giảm giá này đã hết lượt sử dụng." });
+
+                var alreadyUsed = await _context.Bookings.AnyAsync(b =>
+                    b.UserId == userId && b.PromotionId == promotion.PromotionId && b.Status != "Cancelled");
+                if (alreadyUsed)
+                    return BadRequest(new { message = "Bạn đã sử dụng mã giảm giá này ở một đơn trước đó." });
+            }
+
+            var createdBookings = new List<Booking>();
+            var today = DateTime.Today;
+
+            // 1. Xử lý các mục Du thuyền (trừ tồn kho nguyên tử)
+            foreach (var item in cruiseItems)
+            {
+                if (item.NumberOfRooms <= 0 || item.NumberOfGuests <= 0)
+                    return BadRequest(new { message = "Số lượng cabin và số khách phải lớn hơn 0." });
+
+                var schedule = await _context.Schedules
+                    .Include(s => s.Cruise)
+                    .FirstOrDefaultAsync(s => s.ScheduleId == item.ScheduleId);
+                var cabin = await _context.CabinTypes
+                    .FirstOrDefaultAsync(c => c.CabinTypeId == item.CabinTypeId);
+
+                if (schedule == null || cabin == null || cabin.CruiseId != schedule.CruiseId)
+                    return BadRequest(new { message = "Lịch trình hoặc hạng cabin du thuyền không hợp lệ." });
+
+                if (schedule.DepartureDate.Date < today)
+                    return BadRequest(new { message = $"Chuyến khởi hành của {schedule.Cruise?.Name ?? "du thuyền"} ({schedule.DepartureDate:dd/MM/yyyy}) đã qua ngày. Vui lòng chọn lịch mới." });
+
+                int maxAllowedGuests = Math.Max(1, cabin.MaxOccupancy) * item.NumberOfRooms;
+                int effectiveGuests = Math.Min(maxAllowedGuests, Math.Max(1, item.NumberOfGuests));
+
+                var inventory = await _context.ScheduleCabinInventories
+                    .FirstOrDefaultAsync(i => i.ScheduleId == item.ScheduleId && i.CabinTypeId == item.CabinTypeId);
+
+                if (inventory != null)
+                {
+                    var affected = await _context.Database.ExecuteSqlInterpolatedAsync(
+                        $"UPDATE ScheduleCabinInventory SET AvailableRooms = AvailableRooms - {item.NumberOfRooms} WHERE ScheduleCabinId = {inventory.ScheduleCabinId} AND AvailableRooms >= {item.NumberOfRooms}");
+
+                    if (affected == 0)
+                    {
+                        await _context.Entry(inventory).ReloadAsync();
+                        return BadRequest(new { message = $"Hạng phòng \"{cabin.Name}\" ({schedule.Cruise?.Name}) chỉ còn {inventory.AvailableRooms} phòng trống. Vui lòng điều chỉnh số lượng." });
+                    }
+                }
+
+                decimal unitPrice = inventory?.PriceOverride ?? cabin.BasePrice;
+                decimal rawTotal = unitPrice * item.NumberOfRooms;
+                decimal finalTotal = promotion != null
+                    ? Math.Round(rawTotal - (rawTotal * promotion.DiscountPercent / 100m), 0)
+                    : rawTotal;
+
+                var booking = new Booking
+                {
+                    BookingCode = sharedBookingCode,
+                    BookingType = "Cruise",
+                    UserId = userId,
+                    ProductId = schedule.Cruise?.ProductId,
+                    ScheduleId = item.ScheduleId,
+                    CabinTypeId = item.CabinTypeId,
+                    NumberOfRooms = item.NumberOfRooms,
+                    NumberOfGuests = effectiveGuests,
+                    ContactName = dto.ContactName.Trim(),
+                    ContactPhone = dto.ContactPhone.Trim(),
+                    ContactEmail = dto.ContactEmail.Trim(),
+                    Note = dto.Note ?? "",
+                    TotalPrice = finalTotal,
+                    PromotionId = promotion?.PromotionId,
+                    Status = "Pending",
+                    CreatedAt = DateTime.Now
+                };
+                createdBookings.Add(booking);
+                _context.Bookings.Add(booking);
+            }
+
+            // 2. Xử lý các mục Khách sạn (kiểm tra trùng ngày trong cùng Transaction Serializable)
+            foreach (var item in hotelItems)
+            {
+                if (item.NumberOfRooms <= 0 || item.NumberOfGuests <= 0)
+                    return BadRequest(new { message = "Số phòng khách sạn và số khách phải lớn hơn 0." });
+
+                if (!DateTime.TryParse(item.CheckInDate, out var checkIn) || !DateTime.TryParse(item.CheckOutDate, out var checkOut))
+                    return BadRequest(new { message = "Ngày nhận phòng hoặc trả phòng không hợp lệ." });
+
+                checkIn = checkIn.Date;
+                checkOut = checkOut.Date;
+                if (checkIn < today)
+                    return BadRequest(new { message = $"Ngày nhận phòng ({checkIn:dd/MM/yyyy}) không được nhỏ hơn ngày hôm nay ({today:dd/MM/yyyy})." });
+                if (checkOut <= checkIn)
+                    return BadRequest(new { message = "Ngày trả phòng phải sau ngày nhận phòng ít nhất 1 đêm." });
+
+                var roomType = await _context.HotelRoomTypes
+                    .Include(r => r.Hotel)
+                    .FirstOrDefaultAsync(r => r.HotelRoomTypeId == item.HotelRoomTypeId && r.IsActive);
+
+                if (roomType == null || roomType.Hotel == null || roomType.Hotel.IsDeleted || !roomType.Hotel.IsActive)
+                    return BadRequest(new { message = "Khách sạn hoặc hạng phòng không còn khả dụng." });
+
+                var overlappingBookedDb = await _context.Bookings
+                    .Where(b => b.BookingType == "Hotel"
+                        && b.HotelRoomTypeId == item.HotelRoomTypeId
+                        && b.Status != "Cancelled"
+                        && b.CheckInDate < checkOut
+                        && b.CheckOutDate > checkIn)
+                    .SumAsync(b => (int?)b.NumberOfRooms) ?? 0;
+
+                // Tính thêm các dòng khách sạn trùng ngày vừa thêm trong cùng giỏ hàng này
+                var overlappingInBatch = createdBookings
+                    .Where(b => b.BookingType == "Hotel"
+                        && b.HotelRoomTypeId == item.HotelRoomTypeId
+                        && b.CheckInDate < checkOut
+                        && b.CheckOutDate > checkIn)
+                    .Sum(b => b.NumberOfRooms);
+
+                int remainingRooms = roomType.TotalRooms - (overlappingBookedDb + overlappingInBatch);
+                if (remainingRooms < item.NumberOfRooms)
+                    return BadRequest(new { message = $"Phòng \"{roomType.Name}\" ({roomType.Hotel.Name}) chỉ còn {Math.Max(0, remainingRooms)} phòng trống từ {checkIn:dd/MM/yyyy} đến {checkOut:dd/MM/yyyy}." });
+
+                int maxAllowedGuests = Math.Max(1, roomType.MaxOccupancy) * item.NumberOfRooms;
+                int effectiveGuests = Math.Min(maxAllowedGuests, Math.Max(1, item.NumberOfGuests));
+                int nights = (checkOut - checkIn).Days;
+                decimal rawTotal = roomType.PricePerNight * nights * item.NumberOfRooms;
+                decimal finalTotal = promotion != null
+                    ? Math.Round(rawTotal - (rawTotal * promotion.DiscountPercent / 100m), 0)
+                    : rawTotal;
+
+                var booking = new Booking
+                {
+                    BookingCode = sharedBookingCode,
+                    BookingType = "Hotel",
+                    UserId = userId,
+                    ProductId = roomType.Hotel.ProductId,
+                    HotelRoomTypeId = roomType.HotelRoomTypeId,
+                    CheckInDate = checkIn,
+                    CheckOutDate = checkOut,
+                    Nights = nights,
+                    NumberOfRooms = item.NumberOfRooms,
+                    NumberOfGuests = effectiveGuests,
+                    ContactName = dto.ContactName.Trim(),
+                    ContactPhone = dto.ContactPhone.Trim(),
+                    ContactEmail = dto.ContactEmail.Trim(),
+                    Note = dto.Note ?? "",
+                    TotalPrice = finalTotal,
+                    PromotionId = promotion?.PromotionId,
+                    Status = "Pending",
+                    CreatedAt = DateTime.Now
+                };
+                createdBookings.Add(booking);
+                _context.Bookings.Add(booking);
+            }
+
+            // Chỉ cộng 1 lượt dùng Voucher cho toàn bộ đơn gộp Sổ Hải Trình
+            if (promotion != null)
+            {
+                promotion.UsedCount += 1;
+            }
+
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            return Ok(new
+            {
+                Message = "Khởi tạo đơn hàng Sổ Hải Trình thành công",
+                BookingCode = sharedBookingCode,
+                BookingCount = createdBookings.Count,
+                TotalPrice = createdBookings.Sum(b => b.TotalPrice)
+            });
+        }
+        catch (Exception ex)
+        {
+            await transaction.RollbackAsync();
+            return StatusCode(500, new { message = "Không thể khởi tạo đơn thanh toán: " + ex.Message });
         }
     }
 }

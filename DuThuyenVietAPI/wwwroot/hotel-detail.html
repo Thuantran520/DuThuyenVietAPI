@@ -10,7 +10,12 @@
     <link rel="stylesheet" href="/css/popup.css">
     <style>
         .hotel-detail-grid { display: grid; grid-template-columns: 1.65fr 1fr; gap: 30px; align-items: start; }
-        @media (max-width: 960px) { .hotel-detail-grid { grid-template-columns: 1fr; } }
+        @media (max-width: 960px) {
+            .hotel-detail-grid { grid-template-columns: 1fr; gap: 20px; }
+            .hotel-box { padding: 16px; }
+            .room-row { flex-direction: column; }
+            .room-row img { width: 100%; height: 180px; }
+        }
         .hotel-box { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 24px; margin-bottom: 24px; box-shadow: 0 4px 14px rgba(0,0,0,0.04); }
         .room-row { display: flex; gap: 18px; border: 1.5px solid #e2e8f0; border-radius: 14px; padding: 16px; margin-bottom: 14px; transition: all 0.2s; cursor: pointer; }
         .room-row.selected { border-color: var(--primary); background: #f0fdfa; }

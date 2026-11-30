@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
+using System.Collections.Concurrent;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
@@ -15,6 +16,11 @@ namespace DuThuyenVietAPI.Controllers;
 [ApiController]
 public class AccountController : ControllerBase
 {
+    // Bộ đếm chống spam đăng nhập theo địa chỉ IP (tối đa 10 lần sai / 15 phút)
+    private static readonly ConcurrentDictionary<string, List<DateTime>> IpFailedLoginAttempts = new();
+    private const int MaxIpFailedAttempts = 10;
+    private static readonly TimeSpan IpLockoutWindow = TimeSpan.FromMinutes(15);
+
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly RoleManager<IdentityRole> _roleManager;
     private readonly IConfiguration _configuration;
@@ -69,54 +75,159 @@ public class AccountController : ControllerBase
         return Ok(new { message = "User created successfully!" });
     }
 
+    private string GetClientIp()
+    {
+        var cfIp = Request.Headers["CF-Connecting-IP"].FirstOrDefault();
+        if (!string.IsNullOrWhiteSpace(cfIp)) return cfIp.Trim();
+        var fwd = Request.Headers["X-Forwarded-For"].FirstOrDefault();
+        if (!string.IsNullOrWhiteSpace(fwd)) return fwd.Split(',')[0].Trim();
+        return HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    }
+
+    private static (bool IsBlocked, int RemainingMinutes) CheckIpRateLimit(string ip)
+    {
+        var now = DateTime.UtcNow;
+        var list = IpFailedLoginAttempts.GetOrAdd(ip, _ => new List<DateTime>());
+        lock (list)
+        {
+            list.RemoveAll(t => now - t > IpLockoutWindow);
+            if (list.Count >= MaxIpFailedAttempts)
+            {
+                var oldest = list[0];
+                var remaining = Math.Max(1, (int)Math.Ceiling((IpLockoutWindow - (now - oldest)).TotalMinutes));
+                return (true, remaining);
+            }
+            return (false, 0);
+        }
+    }
+
+    private static void RecordIpFailedAttempt(string ip)
+    {
+        var now = DateTime.UtcNow;
+        var list = IpFailedLoginAttempts.GetOrAdd(ip, _ => new List<DateTime>());
+        lock (list)
+        {
+            list.RemoveAll(t => now - t > IpLockoutWindow);
+            list.Add(now);
+        }
+    }
+
+    private static void ClearIpFailedAttempts(string ip)
+    {
+        IpFailedLoginAttempts.TryRemove(ip, out _);
+    }
+
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] LoginDTO request)
     {
-        var user = await _userManager.FindByEmailAsync(request.UsernameOrEmail ?? "");
-        if (user == null)
+        var clientIp = GetClientIp();
+        var (ipBlocked, ipRemainMinutes) = CheckIpRateLimit(clientIp);
+        if (ipBlocked)
         {
-            user = await _userManager.FindByNameAsync(request.UsernameOrEmail ?? "");
-        }
-
-        if (user != null && await _userManager.CheckPasswordAsync(user, request.Password))
-        {
-            // Hệ thống tự động lấy đúng vai trò trong DB (không cần checkbox chọn quyền quản trị)
-            var userRoles = await _userManager.GetRolesAsync(user);
-            if (userRoles == null || userRoles.Count == 0)
+            return StatusCode(429, new
             {
-                userRoles = new List<string> { "Customer" };
-            }
-
-            var authClaims = new List<Claim>
-            {
-                new Claim(ClaimTypes.Name, user.UserName ?? ""),
-                new Claim(ClaimTypes.Email, user.Email ?? ""),
-                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
-                new Claim(ClaimTypes.NameIdentifier, user.Id ?? "")
-            };
-
-            foreach (var userRole in userRoles)
-            {
-                authClaims.Add(new Claim(ClaimTypes.Role, userRole ?? ""));
-            }
-
-            var authSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]!));
-
-            var token = new JwtSecurityToken(
-                issuer: _configuration["Jwt:Issuer"],
-                audience: _configuration["Jwt:Issuer"],
-                expires: DateTime.Now.AddHours(3),
-                claims: authClaims,
-                signingCredentials: new SigningCredentials(authSigningKey, SecurityAlgorithms.HmacSha256)
-            );
-
-            return Ok(new
-            {
-                token = new JwtSecurityTokenHandler().WriteToken(token),
-                expiration = token.ValidTo
+                message = $"Quá nhiều lần đăng nhập thất bại từ thiết bị của bạn. Vui lòng thử lại sau {ipRemainMinutes} phút."
             });
         }
-        return Unauthorized();
+
+        var identifier = (request?.UsernameOrEmail ?? string.Empty).Trim();
+        var password = request?.Password ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(identifier) || string.IsNullOrEmpty(password))
+        {
+            return BadRequest(new { message = "Vui lòng nhập đầy đủ tên đăng nhập/email và mật khẩu." });
+        }
+
+        var user = await _userManager.FindByEmailAsync(identifier);
+        if (user == null)
+        {
+            user = await _userManager.FindByNameAsync(identifier);
+        }
+
+        if (user != null)
+        {
+            // Bảo đảm tài khoản luôn bật cơ chế khóa khi đăng nhập sai nhiều lần
+            if (!user.LockoutEnabled)
+            {
+                await _userManager.SetLockoutEnabledAsync(user, true);
+            }
+
+            if (await _userManager.IsLockedOutAsync(user))
+            {
+                var lockoutEnd = await _userManager.GetLockoutEndDateAsync(user);
+                var remainMin = lockoutEnd.HasValue
+                    ? Math.Max(1, (int)Math.Ceiling((lockoutEnd.Value - DateTimeOffset.UtcNow).TotalMinutes))
+                    : 15;
+                return StatusCode(429, new
+                {
+                    message = $"Tài khoản đã bị tạm khóa do đăng nhập sai quá 5 lần. Vui lòng thử lại sau {remainMin} phút."
+                });
+            }
+
+            if (await _userManager.CheckPasswordAsync(user, password))
+            {
+                await _userManager.ResetAccessFailedCountAsync(user);
+                ClearIpFailedAttempts(clientIp);
+
+                // Hệ thống tự động lấy đúng vai trò trong DB (không cần checkbox chọn quyền quản trị)
+                var userRoles = await _userManager.GetRolesAsync(user);
+                if (userRoles == null || userRoles.Count == 0)
+                {
+                    userRoles = new List<string> { "Customer" };
+                }
+
+                var authClaims = new List<Claim>
+                {
+                    new Claim(ClaimTypes.Name, user.UserName ?? ""),
+                    new Claim(ClaimTypes.Email, user.Email ?? ""),
+                    new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+                    new Claim(ClaimTypes.NameIdentifier, user.Id ?? "")
+                };
+
+                foreach (var userRole in userRoles)
+                {
+                    authClaims.Add(new Claim(ClaimTypes.Role, userRole ?? ""));
+                }
+
+                var authSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]!));
+
+                var token = new JwtSecurityToken(
+                    issuer: _configuration["Jwt:Issuer"],
+                    audience: _configuration["Jwt:Issuer"],
+                    expires: DateTime.Now.AddHours(3),
+                    claims: authClaims,
+                    signingCredentials: new SigningCredentials(authSigningKey, SecurityAlgorithms.HmacSha256)
+                );
+
+                return Ok(new
+                {
+                    token = new JwtSecurityTokenHandler().WriteToken(token),
+                    expiration = token.ValidTo
+                });
+            }
+
+            // Sai mật khẩu -> ghi nhận lần thất bại cho tài khoản và IP
+            await _userManager.AccessFailedAsync(user);
+            RecordIpFailedAttempt(clientIp);
+
+            if (await _userManager.IsLockedOutAsync(user))
+            {
+                return StatusCode(429, new
+                {
+                    message = "Tài khoản đã bị tạm khóa 15 phút do đăng nhập sai quá 5 lần liên tiếp."
+                });
+            }
+
+            var failedCount = await _userManager.GetAccessFailedCountAsync(user);
+            var remainingAttempts = Math.Max(1, 5 - failedCount);
+            return Unauthorized(new
+            {
+                message = $"Email hoặc mật khẩu không chính xác. Còn {remainingAttempts} lần thử trước khi tài khoản bị tạm khóa 15 phút."
+            });
+        }
+
+        // Tài khoản không tồn tại -> vẫn ghi nhận giới hạn chống spam theo IP
+        RecordIpFailedAttempt(clientIp);
+        return Unauthorized(new { message = "Email hoặc mật khẩu không chính xác." });
     }
 
     [Authorize]

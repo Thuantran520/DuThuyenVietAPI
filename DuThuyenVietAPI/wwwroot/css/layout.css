@@ -70,6 +70,25 @@ main {
     transform: scale(1.03) !important;
 }
 
+.mobile-menu-toggle {
+    display: none !important;
+    order: 2 !important;
+    margin-left: auto !important;
+    width: 40px !important;
+    height: 40px !important;
+    padding: 0 !important;
+    border-radius: 10px !important;
+    border: 1px solid #cbd5e1 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    align-items: center !important;
+    justify-content: center !important;
+    cursor: pointer !important;
+    flex-shrink: 0 !important;
+    touch-action: manipulation !important;
+    -webkit-tap-highlight-color: transparent !important;
+}
+
 .main-header nav {
     order: 2 !important;
     margin-left: auto !important;
@@ -328,6 +347,101 @@ main {
     align-items: center !important;
     gap: 10px !important;
     color: #94a3b8 !important;
+}
+
+.footer-contact li.footer-address-item {
+    align-items: flex-start !important;
+    line-height: 1.5 !important;
+}
+
+.footer-contact li.footer-address-item .app-icon {
+    margin-top: 2px !important;
+}
+
+.footer-map-section {
+    margin: 0 0 28px !important;
+    padding: 16px !important;
+    background: rgba(255, 255, 255, 0.03) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 14px !important;
+}
+
+.footer-map-header {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 16px !important;
+    flex-wrap: wrap !important;
+    margin-bottom: 12px !important;
+}
+
+.footer-map-title {
+    display: flex !important;
+    align-items: flex-start !important;
+    gap: 10px !important;
+}
+
+.footer-map-title .app-icon {
+    width: 22px !important;
+    height: 22px !important;
+    min-width: 22px !important;
+    margin-top: 2px !important;
+}
+
+.footer-map-title strong {
+    display: block !important;
+    color: #ffffff !important;
+    font-size: 14.5px !important;
+    font-weight: 600 !important;
+    line-height: 1.35 !important;
+}
+
+.footer-map-title span {
+    display: block !important;
+    color: #94a3b8 !important;
+    font-size: 13px !important;
+    margin-top: 2px !important;
+}
+
+.footer-map-link {
+    color: #2dd4bf !important;
+    text-decoration: none !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    white-space: nowrap !important;
+    padding: 6px 12px !important;
+    border-radius: 8px !important;
+    border: 1px solid rgba(45, 212, 191, 0.35) !important;
+    background: rgba(13, 148, 136, 0.14) !important;
+    transition: all 0.2s ease !important;
+}
+
+.footer-map-link:hover {
+    background: #0d9488 !important;
+    color: #ffffff !important;
+    border-color: #0d9488 !important;
+}
+
+.footer-map-frame {
+    width: 100% !important;
+    height: 220px !important;
+    border-radius: 10px !important;
+    overflow: hidden !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    background: #1e293b !important;
+}
+
+.footer-map-frame iframe {
+    width: 100% !important;
+    height: 100% !important;
+    border: 0 !important;
+    display: block !important;
+}
+
+@media (max-width: 768px) {
+    .footer-map-frame {
+        height: 200px !important;
+    }
 }
 
 .footer-contact li .app-icon {
@@ -725,5 +839,217 @@ h4 .app-icon {
     background: linear-gradient(135deg, #0f766e 0%, #0369a1 100%) !important;
     box-shadow: 0 6px 16px rgba(13, 148, 136, 0.4) !important;
     transform: translateY(-1px) !important;
+}
+
+/* ==========================================================================
+   Mobile & iPhone WebKit / Safari Responsive Override (Đặt cuối file để luôn ưu tiên cao nhất)
+   ========================================================================== */
+html {
+    -webkit-text-size-adjust: 100%;
+}
+
+@media (max-width: 960px) {
+    html, body {
+        overflow-x: hidden !important;
+        max-width: 100vw !important;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .container {
+        width: 100% !important;
+        max-width: 100% !important;
+        padding-left: 16px !important;
+        padding-right: 16px !important;
+        box-sizing: border-box !important;
+    }
+
+    /* Header & Collapsible Hamburger Nav (Khắc phục lỗi không đóng được menu trên iPhone WebKit) */
+    header.main-header {
+        padding: 10px 0 !important;
+    }
+
+    header.main-header .container {
+        padding: 0 16px !important;
+        flex-wrap: wrap !important;
+        gap: 8px !important;
+    }
+
+    header.main-header .logo {
+        font-size: 21px !important;
+    }
+
+    header.main-header .mobile-menu-toggle {
+        display: inline-flex !important;
+    }
+
+    header.main-header nav,
+    header.main-header #topNav {
+        order: 3 !important;
+        width: 100% !important;
+        margin-left: 0 !important;
+        display: none !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 6px !important;
+        padding: 12px !important;
+        margin-top: 8px !important;
+        background: #ffffff !important;
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 14px !important;
+        box-shadow: 0 14px 32px rgba(15, 23, 42, 0.14) !important;
+        box-sizing: border-box !important;
+    }
+
+    header.main-header nav.mobile-open,
+    header.main-header #topNav.mobile-open {
+        display: flex !important;
+    }
+
+    header.main-header nav a,
+    header.main-header #topNav a {
+        padding: 10px 14px !important;
+        border-radius: 10px !important;
+        text-align: left !important;
+        font-size: 14.5px !important;
+        width: 100% !important;
+        box-sizing: border-box !important;
+    }
+
+    header.main-header nav a::after,
+    header.main-header #topNav a::after {
+        display: none !important;
+    }
+
+    /* Hero & Search Bar trên điện thoại */
+    .hero-section {
+        min-height: 0 !important;
+        padding: 44px 16px 52px !important;
+    }
+
+    .hero-section h1 {
+        font-size: clamp(1.7rem, 7vw, 2.3rem) !important;
+        line-height: 1.25 !important;
+        margin-bottom: 14px !important;
+    }
+
+    .hero-section p {
+        font-size: 0.95rem !important;
+        line-height: 1.55 !important;
+        margin-bottom: 24px !important;
+    }
+
+    .search-box,
+    .search-bar,
+    .filter-bar,
+    .search-form {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 10px !important;
+        padding: 14px !important;
+    }
+
+    .search-box > *,
+    .search-bar > *,
+    .search-form input,
+    .search-form select,
+    .search-form button {
+        width: 100% !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+    }
+
+    /* Chống tràn ngang trên trang Tìm kiếm & Chi tiết Du thuyền / Khách sạn */
+    .search-layout,
+    .cruise-grid,
+    .hotels-grid,
+    .blog-grid,
+    .cruise-detail-main-grid,
+    #cruiseDetailContainer .row,
+    .image-gallery,
+    .cabin-grid {
+        grid-template-columns: minmax(0, 1fr) !important;
+        gap: 20px !important;
+        margin-top: 24px !important;
+    }
+
+    .cruise-detail-main-grid > *,
+    #cruiseDetailContainer .row > *,
+    #cruiseDetailContainer * {
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    #cruiseDetailContainer p,
+    #cruiseDetailContainer div,
+    #cruiseDetailContainer h1,
+    #cruiseDetailContainer h2,
+    #cruiseDetailContainer h3 {
+        overflow-wrap: break-word;
+        word-wrap: break-word;
+    }
+
+    .cruise-hero-image,
+    #cruiseDetailContainer .hero-image-wrapper {
+        height: 240px !important;
+        border-radius: 12px !important;
+    }
+
+    .cruise-amenities-grid {
+        grid-template-columns: minmax(0, 1fr) !important;
+        gap: 10px !important;
+    }
+
+    #cruiseDetailContainer .cabin-card {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 14px !important;
+    }
+
+    #cruiseDetailContainer .cabin-img {
+        width: 100% !important;
+        max-width: 100% !important;
+        height: 190px !important;
+    }
+
+    .schedule-list {
+        grid-template-columns: minmax(0, 1fr) !important;
+        margin: 0 !important;
+    }
+
+    .breadcrumbs-container .container {
+        padding: 0 16px !important;
+    }
+
+    .footer-bottom {
+        flex-direction: column !important;
+        gap: 12px !important;
+        text-align: center !important;
+    }
+
+    .footer-map-header {
+        flex-direction: column !important;
+        align-items: flex-start !important;
+    }
+
+    .footer-map-link {
+        width: 100% !important;
+        text-align: center !important;
+        box-sizing: border-box !important;
+    }
+
+    /* Khoảng an toàn iPhone Home Indicator cho nút nổi */
+    #dtv-tawk-fallback-btn {
+        bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+        right: 14px !important;
+    }
+    #dtv-zalo-tawk-dock {
+        bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;
+        right: 14px !important;
+    }
+    #dtvNewsletterPill {
+        bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+        left: 12px !important;
+    }
 }
 
