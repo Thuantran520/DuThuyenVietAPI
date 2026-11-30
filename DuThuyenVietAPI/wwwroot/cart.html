@@ -556,11 +556,11 @@
                                             <input type="date" class="inp-hotel-checkout" data-id="${item.id}" min="${addDaysIso(item.checkInDate || todayStr, 1)}" value="${item.checkOutDate || addDaysIso(todayStr, 1)}">
                                         </div>
                                         <div>
-                                            <label>Số phòng</label>
+                                            <label>Số phòng${Number(item.maxRooms) > 0 ? ` (Tối đa ${item.maxRooms})` : ''}</label>
                                             <div class="qty-box">
                                                 <button type="button" class="btn-hotel-qty" data-id="${item.id}" data-delta="-1">-</button>
                                                 <span>${item.quantity}</span>
-                                                <button type="button" class="btn-hotel-qty" data-id="${item.id}" data-delta="1">+</button>
+                                                <button type="button" class="btn-hotel-qty" data-id="${item.id}" data-delta="1" ${Number(item.maxRooms) > 0 && item.quantity >= Number(item.maxRooms) ? 'style="opacity:0.45;" title="Đã đạt số phòng tối đa hiện có"' : ''}>+</button>
                                             </div>
                                         </div>
                                         <div>
@@ -600,7 +600,7 @@
                                 <div class="qty-box">
                                     <button type="button" class="btn-cabin-qty" data-id="${item.id}" data-cabin="${c.cabinTypeId}" data-delta="-1">-</button>
                                     <span>${c.quantity}</span>
-                                    <button type="button" class="btn-cabin-qty" data-id="${item.id}" data-cabin="${c.cabinTypeId}" data-delta="1">+</button>
+                                    <button type="button" class="btn-cabin-qty" data-id="${item.id}" data-cabin="${c.cabinTypeId}" data-delta="1" ${Number(c.maxRooms) > 0 && c.quantity >= Number(c.maxRooms) ? 'style="opacity:0.45;" title="Đã đạt số cabin trống tối đa"' : ''}>+</button>
                                 </div>
                                 <strong style="min-width:105px; text-align:right; color:#0f172a;">${formatVnd(cTotal)}</strong>
                             </div>
@@ -775,14 +775,27 @@
                         const id = target.getAttribute('data-id');
                         const cabinId = Number(target.getAttribute('data-cabin'));
                         const delta = Number(target.getAttribute('data-delta'));
-                        window.DtvCart.updateCruiseCabinQty(id, cabinId, delta, false);
+                        const result = window.DtvCart.updateCruiseCabinQty(id, cabinId, delta, false);
+                        if (result && result.capped) {
+                            const msg = `Hạng cabin này chỉ còn tối đa ${result.maxRooms} phòng trống cho chuyến khởi hành đã chọn.`;
+                            if (window.Popup) window.Popup.show('Giới hạn phòng trống', msg, 'warning');
+                            else alert(msg);
+                            return;
+                        }
                         renderCart();
                     } else if (target.classList.contains('btn-hotel-qty')) {
                         const id = target.getAttribute('data-id');
                         const delta = Number(target.getAttribute('data-delta'));
                         const item = window.DtvCart.getItems().find(x => x.id === id);
                         if (item) {
+                            const maxRooms = Number(item.maxRooms) > 0 ? Number(item.maxRooms) : 20;
                             const nextQty = item.quantity + delta;
+                            if (delta > 0 && nextQty > maxRooms) {
+                                const msg = `Hạng phòng này chỉ có tối đa ${maxRooms} phòng khả dụng.`;
+                                if (window.Popup) window.Popup.show('Giới hạn phòng trống', msg, 'warning');
+                                else alert(msg);
+                                return;
+                            }
                             if (nextQty <= 0) window.DtvCart.removeItem(id);
                             else window.DtvCart.updateItem(id, { quantity: nextQty });
                             renderCart();
@@ -846,6 +859,13 @@
                         if (!nextOut || nextOut <= item.checkInDate) {
                             const msg = 'Ngày trả phòng phải sau ngày nhận phòng ít nhất 1 đêm.';
                             if (window.Popup) window.Popup.show('Ngày trả phòng không hợp lệ', msg, 'warning');
+                            else alert(msg);
+                            renderCart();
+                            return;
+                        }
+                        if (window.DtvCart.computeNights(item.checkInDate, nextOut) > 30) {
+                            const msg = 'Số đêm lưu trú tối đa cho mỗi đơn đặt phòng là 30 đêm.';
+                            if (window.Popup) window.Popup.show('Giới hạn thời gian lưu trú', msg, 'warning');
                             else alert(msg);
                             renderCart();
                             return;

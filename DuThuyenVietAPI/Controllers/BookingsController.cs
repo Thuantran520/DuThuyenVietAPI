@@ -719,6 +719,8 @@ public class BookingsController : ControllerBase
                     return BadRequest(new { message = $"Ngày nhận phòng ({checkIn:dd/MM/yyyy}) không được nhỏ hơn ngày hôm nay ({today:dd/MM/yyyy})." });
                 if (checkOut <= checkIn)
                     return BadRequest(new { message = "Ngày trả phòng phải sau ngày nhận phòng ít nhất 1 đêm." });
+                if ((checkOut - checkIn).Days > 30)
+                    return BadRequest(new { message = "Số đêm lưu trú tối đa cho mỗi đơn đặt phòng là 30 đêm." });
 
                 var roomType = await _context.HotelRoomTypes
                     .Include(r => r.Hotel)

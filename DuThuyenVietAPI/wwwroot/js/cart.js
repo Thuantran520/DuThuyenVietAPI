@@ -172,15 +172,20 @@
     function updateCruiseCabinQty(itemId, cabinTypeId, deltaOrVal, isAbsolute) {
         const items = readStorage();
         const idx = items.findIndex(x => x.id === itemId);
-        if (idx < 0 || !Array.isArray(items[idx].cabins)) return;
+        if (idx < 0 || !Array.isArray(items[idx].cabins)) return { ok: false };
         const cIdx = items[idx].cabins.findIndex(c => c.cabinTypeId === Number(cabinTypeId));
-        if (cIdx < 0) return;
+        if (cIdx < 0) return { ok: false };
 
-        const nextQty = isAbsolute ? Number(deltaOrVal) : (items[idx].cabins[cIdx].quantity + Number(deltaOrVal));
+        const targetCabin = items[idx].cabins[cIdx];
+        const maxRooms = Number(targetCabin.maxRooms) > 0 ? Number(targetCabin.maxRooms) : 20;
+        let nextQty = isAbsolute ? Number(deltaOrVal) : (targetCabin.quantity + Number(deltaOrVal));
+        if (nextQty > maxRooms) {
+            return { ok: false, capped: true, maxRooms };
+        }
         if (nextQty <= 0) {
             items[idx].cabins.splice(cIdx, 1);
         } else {
-            items[idx].cabins[cIdx].quantity = nextQty;
+            targetCabin.quantity = nextQty;
         }
 
         if (items[idx].cabins.length === 0) {
@@ -191,6 +196,7 @@
             items[idx].numberOfGuests = Math.min(maxAllowed, Math.max(1, Number(items[idx].numberOfGuests) || 1));
         }
         writeStorage(items);
+        return { ok: true };
     }
 
     function removeItem(id) {
@@ -215,55 +221,84 @@
         let mutated = false;
 
         for (const item of items) {
-            if (item.type === 'cruise' && Array.isArray(item.cabins)) {
-                const needsHeal = item.cabins.some(c => !c.cabinName || String(c.cabinName) === 'undefined' || !c.maxOccupancy);
-                if (needsHeal && item.cruiseId) {
-                    try {
-                        const res = await fetch(`/api/Cruises/${item.cruiseId}`);
-                        if (res.ok) {
-                            const detail = await res.json();
-                            const dbCabins = Array.isArray(detail.cabins) ? detail.cabins : [];
-                            item.cabins.forEach((c, idx) => {
-                                const match = dbCabins.find(dc => Number(dc.cabinTypeId) === Number(c.cabinTypeId));
-                                if (!c.cabinName || String(c.cabinName) === 'undefined') {
-                                    c.cabinName = (match && match.name) ? match.name : `Hạng Cabin Cao Cấp #${idx + 1}`;
-                                    mutated = true;
-                                }
-                                if (match && match.maxOccupancy && Number(c.maxOccupancy) !== Number(match.maxOccupancy)) {
-                                    c.maxOccupancy = Math.max(1, Number(match.maxOccupancy) || 2);
-                                    mutated = true;
-                                } else if (!c.maxOccupancy) {
-                                    c.maxOccupancy = 2;
-                                    mutated = true;
-                                }
-                            });
-                        }
-                    } catch {
+            if (item.type === 'cruise' && Array.isArray(item.cabins) && item.cruiseId) {
+                try {
+                    const res = await fetch(`/api/Cruises/${item.cruiseId}`);
+                    if (res.ok) {
+                        const detail = await res.json();
+                        const dbCabins = Array.isArray(detail.cabins) ? detail.cabins : [];
+                        const schedules = Array.isArray(detail.schedules) ? detail.schedules : [];
+                        const matchSchedule = schedules.find(s => Number(s.scheduleId) === Number(item.scheduleId));
+                        const inventories = (matchSchedule && Array.isArray(matchSchedule.inventories)) ? matchSchedule.inventories : [];
+
                         item.cabins.forEach((c, idx) => {
+                            const match = dbCabins.find(dc => Number(dc.cabinTypeId) === Number(c.cabinTypeId));
+                            const inv = inventories.find(i => Number(i.cabinTypeId) === Number(c.cabinTypeId));
                             if (!c.cabinName || String(c.cabinName) === 'undefined') {
-                                c.cabinName = `Hạng Cabin Cao Cấp #${idx + 1}`;
+                                c.cabinName = (match && match.name) ? match.name : `Hạng Cabin Cao Cấp #${idx + 1}`;
                                 mutated = true;
                             }
-                            if (!c.maxOccupancy) {
+                            if (match && match.maxOccupancy && Number(c.maxOccupancy) !== Number(match.maxOccupancy)) {
+                                c.maxOccupancy = Math.max(1, Number(match.maxOccupancy) || 2);
+                                mutated = true;
+                            } else if (!c.maxOccupancy) {
                                 c.maxOccupancy = 2;
                                 mutated = true;
                             }
+
+                            const realMaxRooms = inv != null && inv.availableRooms != null
+                                ? Math.max(0, Number(inv.availableRooms))
+                                : (match && match.totalRooms ? Math.max(1, Number(match.totalRooms)) : 20);
+                            if (Number(c.maxRooms) !== realMaxRooms) {
+                                c.maxRooms = realMaxRooms;
+                                mutated = true;
+                            }
+                            if (realMaxRooms > 0 && Number(c.quantity) > realMaxRooms) {
+                                c.quantity = realMaxRooms;
+                                mutated = true;
+                            }
                         });
+                        item.quantity = item.cabins.reduce((s, c) => s + Math.max(1, Number(c.quantity) || 1), 0);
                     }
+                } catch {
+                    item.cabins.forEach((c, idx) => {
+                        if (!c.cabinName || String(c.cabinName) === 'undefined') {
+                            c.cabinName = `Hạng Cabin Cao Cấp #${idx + 1}`;
+                            mutated = true;
+                        }
+                        if (!c.maxOccupancy) {
+                            c.maxOccupancy = 2;
+                            mutated = true;
+                        }
+                    });
                 }
-            } else if (item.type === 'hotel' && item.hotelId && !item.maxOccupancyPerRoom) {
+            } else if (item.type === 'hotel' && item.hotelId) {
                 try {
                     const res = await fetch(`/api/Hotels/${item.hotelId}`);
                     if (res.ok) {
                         const detail = await res.json();
                         const dbRooms = Array.isArray(detail.roomTypes) ? detail.roomTypes : [];
                         const matchRoom = dbRooms.find(r => Number(r.hotelRoomTypeId) === Number(item.hotelRoomTypeId));
-                        item.maxOccupancyPerRoom = (matchRoom && matchRoom.maxOccupancy) ? Math.max(1, Number(matchRoom.maxOccupancy)) : 2;
-                        mutated = true;
+                        const nextOcc = (matchRoom && matchRoom.maxOccupancy) ? Math.max(1, Number(matchRoom.maxOccupancy)) : 2;
+                        const realMaxRooms = (matchRoom && matchRoom.totalRooms) ? Math.max(1, Number(matchRoom.totalRooms)) : 20;
+                        if (Number(item.maxOccupancyPerRoom) !== nextOcc) {
+                            item.maxOccupancyPerRoom = nextOcc;
+                            mutated = true;
+                        }
+                        if (Number(item.maxRooms) !== realMaxRooms) {
+                            item.maxRooms = realMaxRooms;
+                            mutated = true;
+                        }
+                        if (Number(item.quantity) > realMaxRooms) {
+                            item.quantity = realMaxRooms;
+                            mutated = true;
+                        }
                     }
                 } catch {
-                    item.maxOccupancyPerRoom = 2;
-                    mutated = true;
+                    if (!item.maxOccupancyPerRoom) {
+                        item.maxOccupancyPerRoom = 2;
+                        mutated = true;
+                    }
                 }
             }
 
